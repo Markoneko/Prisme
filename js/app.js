@@ -101,9 +101,14 @@ function ctxNode(el,text,marks){el.textContent='';let o=0;for(const[a,b]of marks
 function ctxMots(el,c){el.textContent='';let o=0;c.W.forEach((w,i)=>{const n=document.createElement(c.sel.includes(i)?'b':'span');n.dataset.w=i;n.textContent=c.sent.text.slice(w.s,w.e);el.append(c.sent.text.slice(o,w.s),n);o=w.e});el.append(c.sent.text.slice(o))}
 $('#wCtx').onclick=e=>{const n=e.target.closest('[data-w]');if(n&&cur)toucher(+n.dataset.w)};
 function para(t,cls){const p=document.createElement('p');p.textContent=t;if(cls)p.className=cls;return p}
-function pron(el,v){el.textContent='';const ipa=v?.us;if(!ipa)return;const s=document.createElement('span');s.className='syl';const a=accent(ipa);
- if(a){s.append(ipa.slice(0,a[0]));const b=document.createElement('span');b.className='acc';b.textContent=ipa.slice(a[0],a[1]);s.append(b,ipa.slice(a[1]))}else s.textContent=ipa;
- const t=document.createElement('span');t.className='meta';t.textContent=v.reg||'US';el.append(s,t)}
+function ligneApi(el,us,reg,mot){if(!us)return;const L=document.createElement('div');L.className='lapi';if(mot){const m=document.createElement('i');m.textContent=mot;L.append(m)}
+ const s=document.createElement('span');s.className='syl';us.split(/(?<=[\/\]]) (?=[\/\[])/).forEach((ipa,k)=>{if(k)s.append(' ');const a=accent(ipa);if(!a){s.append(ipa);return}const b=document.createElement('span');b.className='acc';b.textContent=ipa.slice(a[0],a[1]);s.append(ipa.slice(0,a[0]),b,ipa.slice(a[1]))});
+ const t=document.createElement('span');t.className='meta';t.textContent=reg||'US';L.append(s,t);el.append(L)}
+function pron(el,v){el.textContent='';ligneApi(el,v?.us,v?.reg)}
+/* Sur la carte : la base, et la forme lue dans le livre quand elle en diffère (start, started) */
+function pronCarte(el,c){el.textContent='';ligneApi(el,c.us,c.reg);if(c.usm&&c.usm!==c.us)ligneApi(el,c.usm,c.regm,c.word)}
+/* Cartes créées avant la v4 : on va chercher la prononciation qui manque */
+async function completer(c){if(c.usm!=null||!c.word)return false;try{const v=await(/\s/.test(c.word)?chercherExpr(c.word):chercher(c.word));c.us=c.us||v.us;c.reg=c.reg||v.reg;c.usm=v.mot.us||'';c.regm=v.mot.reg||'';await Store.put('cards',c);return true}catch(e){return false}}
 
 function openWord(delai=0){const c=cur,P=c.passage;$('#wWord').textContent=P?'Passage':c.word;$('#wPron').textContent='';$('#wNat').textContent='';ctxMots($('#wCtx'),c);
  for(const x of['#wSentOut','#wNote','#nDone'])$(x).classList.add('hide');$('#wAdd').classList.toggle('hide',P);$('#wSent').classList.toggle('hide',P);$('#noteTxt').value='';$('#nPara').checked=false;
@@ -125,7 +130,7 @@ function showInfo(body,v){body.textContent='';pron($('#wPron'),v.mot);$('#wNat')
 const norm=s=>String(s||'').toLowerCase().trim();
 function findCard(v){const k=norm(v?.lemme||cur.word);return Store.all('cards').find(c=>norm(c.lemme)===k)}
 function setAdd(){const b=$('#wAdd'),ex=cur&&(cur.card||(cur.info&&findCard(cur.info)));b.textContent=ex?'Dans mes mots ✓':'Ajouter aux mots';b.classList.toggle('solid',!ex)}
-async function addCard(o=cur){const v=o.info||{lemme:o.word,fr:[]};const c={id:uid(),word:o.word,lemme:v.lemme,us:v.us||'',reg:v.reg||'',nature:v.nature||'',fr:v.fr.join(' · '),def:v.def||'',ctx:o.sent.text,marks:o.marks.map(m=>m.join('-')).join(','),book:o.book,page:o.page,created:Date.now(),due:Date.now(),ivl:0,ease:2.5,reps:0};o.card=c;await Store.put('cards',c)}
+async function addCard(o=cur){const v=o.info||{lemme:o.word,fr:[]};const c={id:uid(),word:o.word,lemme:v.lemme,us:v.us||'',reg:v.reg||'',usm:v.mot?.us||'',regm:v.mot?.reg||'',nature:v.nature||'',fr:v.fr.join(' · '),def:v.def||'',ctx:o.sent.text,marks:o.marks.map(m=>m.join('-')).join(','),book:o.book,page:o.page,created:Date.now(),due:Date.now(),ivl:0,ease:2.5,reps:0};o.card=c;await Store.put('cards',c)}
 $('#wAdd').onclick=async()=>{const ex=cur.card||findCard(cur.info);if(ex){await Store.del('cards',ex.id);cur.card=null;toast('Retiré de tes mots')}else{await addCard();toast('Ajouté à tes mots')}setAdd()};
 $('#wSay').onclick=()=>say(cur.info?.lemme&&cur.word.length<2?cur.info.lemme:cur.word);
 $('#wSent').onclick=async()=>{const o=$('#wSentOut'),c=cur;o.classList.remove('hide');o.textContent='Traduction…';
@@ -169,7 +174,7 @@ function renderCards(){$('#tAll').textContent=`Toutes (${Store.all('cards').leng
  else{rv.innerHTML=`<div class="card"><div class="meta">${queue.length} à revoir · ${esc(c.book)}, p. ${c.page}</div><div class="lem"><b>${esc(c.lemme)}</b><button class="ic tts" id="cSay" aria-label="Écouter la prononciation américaine"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg></button></div><div class="pron" id="cPron"></div><p class="ctxq" id="cCtx"></p>
   ${shown?`<div class="ans"><div class="meta">${esc(c.nature)}</div><div class="frs">${esc(c.fr||'—')}</div>${c.sens?`<p class="sens">${esc(c.sens)}</p>`:''}${c.def?`<p class="def">${esc(c.def)}</p>`:''}${c.expr?`<p class="expr">${esc(c.expr)}</p>`:''}</div>
   <div class="grades">${['À revoir','Difficile','Bien','Facile'].map((l,g)=>`<button data-g="${g}">${l}<small>${fmtIvl(g===0?0:sched(c,g).ivl)}</small></button>`).join('')}</div>`:`<button class="pill solid" id="show" style="margin-top:auto;align-self:flex-start">Voir la traduction</button>`}</div>`;
-  pron($('#cPron'),c);ctxNode($('#cCtx'),c.ctx||'',c.marks?c.marks.split(',').map(m=>m.split('-').map(Number)):c.ws>=0?[[c.ws,c.we]]:[]);
+  pronCarte($('#cPron'),c);completer(c).then(ok=>{if(ok&&queue[0]?.id===c.id&&$('#cPron'))pronCarte($('#cPron'),c)});ctxNode($('#cCtx'),c.ctx||'',c.marks?c.marks.split(',').map(m=>m.split('-').map(Number)):c.ws>=0?[[c.ws,c.we]]:[]);
   $('#show')?.addEventListener('click',()=>{shown=true;renderCards()});
   $('#cSay').addEventListener('click',()=>say(c.lemme));
   rv.querySelectorAll('[data-g]').forEach(b=>b.onclick=async()=>{const g=+b.dataset.g,n=sched(c,g);queue.shift();if(g===0)queue.push(n);shown=false;await Store.put('cards',n);renderCards()})}

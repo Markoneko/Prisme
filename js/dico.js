@@ -23,7 +23,10 @@ function groupes(es){const G=[];for(const e of es){const S=(e.senses||[]).flatMa
  return G.sort((a,b)=>(b.fr.length>0)-(a.fr.length>0)).slice(0,3)}
 
 /* Expression : telle quelle, puis avec le premier mot ramené à sa base (filled out → fill out), sinon traduction */
-async function chercherExpr(brut){const e=brut.toLowerCase().replace(/’/g,"'"),k=e.indexOf(' ');
+/* Sans prononciation propre à l'expression : celle de chaque mot, sans inventer l'accent de l'ensemble */
+async function motAMot(x){const P=[];for(const w of x.split(' ')){let p;try{p=phon(await entrees(w))}catch(e){}if(!p?.us)return{us:'',reg:''};P.push(p)}return{us:P.map(p=>p.us).join(' '),reg:(P.every(p=>p.reg==='US')?'US, ':'')+'mot à mot'}}
+async function chercherExpr(brut){const v=await exprBrute(brut);if(!v.us)Object.assign(v,await motAMot(v.lemme));v.mot=v.lemme.toLowerCase()===brut.toLowerCase()?{us:v.us,reg:v.reg}:await motAMot(brut.toLowerCase().replace(/’/g,"'"));return v}
+async function exprBrute(brut){const e=brut.toLowerCase().replace(/’/g,"'"),k=e.indexOf(' ');
  const essai=async x=>{try{return await chercher(x)}catch(err){if(err instanceof TypeError)throw err}};
  let v=await essai(e),base=e;if(!v){const p=await essai(e.slice(0,k));if(p&&p.lemme.toLowerCase()!==e.slice(0,k)){base=p.lemme+e.slice(k);v=await essai(base)}}
  if(v)return v;const t=await traduire(base);return{lemme:base,us:'',reg:'',mot:{us:''},groupes:[{nature:'expression',fr:[t],def:''}],fr:[t],defaut:[t],nature:'expression',def:''}}
@@ -36,7 +39,7 @@ async function chercher(brut){let w=brut.replace(/’/g,"'").replace(/'s$/i,''),
  if(f){const l=((/ /.test(lemme)&&f.definition.match(/\b(?:of|for) ([a-z][a-z' -]*?)\.?$/i))||f.definition.match(FORME))[1];if(l.toLowerCase()!==lemme)try{const b=await entrees(l);if(b.length){tous=[...b,...es];lemme=l;lp=phon(b)}}catch(e){}}
  const G=groupes(tous);if(!G.length)throw new Error('absent');
  if(!G.some(g=>g.fr.length))try{const t=await traduire(lemme);if(t&&t.toLowerCase()!==lemme.toLowerCase())G[0].fr=[t]}catch(e){}
- const fr=G[0].fr.slice(0,3);return{lemme,...lp,mot:mot.us?mot:lp,groupes:G,fr,defaut:fr,nature:G[0].nature,def:G[0].def}}
+ const fr=G[0].fr.slice(0,3);if(!lp.us)lp=mot;return{lemme,...lp,mot:mot.us?mot:lp,groupes:G,fr,defaut:fr,nature:G[0].nature,def:G[0].def}}
 
 /* 500 octets au plus par demande : on découpe aux espaces */
 async function traduire(t){const taille=s=>new TextEncoder().encode(s).length,M=[''];for(const m of t.split(' ')){const s=(M.at(-1)+' '+m).trim();if(taille(s)>450)M.push(m);else M[M.length-1]=s}

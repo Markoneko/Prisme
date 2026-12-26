@@ -113,3 +113,4 @@ input[type=range]{width:100%;accent-color:var(--laiton);height:32px}
 .resume .couv{width:60px;height:90px}
 .resume .tx{gap:0}.resume b{color:var(--encre)}
 #flow.un .ch:not(.vu),#flow.un #end{display:none}
+.pron{display:grid;gap:4px}.lapi{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}.lapi i{font:italic 17px var(--rd)}
