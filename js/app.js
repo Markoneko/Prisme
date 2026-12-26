@@ -51,7 +51,7 @@ function layout(frac){if(!R.id)return;applyStyle();const W=stage.clientWidth,H=s
  R.total=col($('#end'))+1;R.chs.forEach(c=>c.page=col(c.el));flow.classList.add('un');go(Math.round(frac*(R.total-1)),true)}
 function go(p,instant){if(!R.id)return;p=Math.max(0,Math.min(R.total-1,p));R.page=p;
  // Un seul chapitre affiché à la fois : c'est ce qui rend le tournage rapide sur un long livre
- const ch=R.chs.findLast(c=>c.page<=p)||R.chs[0];if(ch!==R.ch){R.ch?.el.classList.remove('vu');ch.el.classList.add('vu');R.ch=ch;instant=true}
+ const ch=R.chs.findLast(c=>c.page<=p)||R.chs[0];if(ch!==R.ch){R.ch?.el.classList.remove('vu');ch.el.classList.add('vu');R.ch=ch;instant=true;setTimeout(dorer)}
  flow.style.transition=instant?'none':'';flow.style.transform=`translateX(${-(p-ch.page)*R.step}px)`;
  $('#pg').textContent=`${p+1} / ${R.total}`;const f=R.total>1?p/(R.total-1):1;LS.set('pos.'+R.id,f);marker(f);clearHl()}
 function marker(f){const top=stage.offsetTop,h=stage.clientHeight-20,hue=270*(1-f),m=$('#mk');m.style.top=(top+f*h)+'px';m.style.background=`hsl(${hue.toFixed(0)} ${hue>45&&hue<190?'75%':'85%'} ${hue>45&&hue<170?'46%':'58%'})`}
@@ -59,42 +59,60 @@ function toggleTop(on){$('#top').classList.toggle('on',on)}
 $('#back').onclick=()=>{R.id=null;view('home')};
 let pd=null,lpT;
 stage.addEventListener('pointerdown',e=>{if($('#top').classList.contains('on')){toggleTop(false);pd=null;return}pd={x:e.clientX,y:e.clientY,long:false};clearTimeout(lpT);lpT=setTimeout(()=>{if(pd){pd.long=true;pickAt(pd.x,pd.y)}},420)});
-stage.addEventListener('pointermove',e=>{if(pd&&Math.hypot(e.clientX-pd.x,e.clientY-pd.y)>10)clearTimeout(lpT)});
-stage.addEventListener('pointerup',e=>{clearTimeout(lpT);if(!pd)return;const d=pd;pd=null;if(d.long)return;const dx=e.clientX-d.x,dy=e.clientY-d.y;
+stage.addEventListener('pointermove',e=>{if(!pd)return;if(pd.long)etendre(e.clientX,e.clientY);else if(Math.hypot(e.clientX-pd.x,e.clientY-pd.y)>10)clearTimeout(lpT)});
+stage.addEventListener('pointerup',e=>{clearTimeout(lpT);if(!pd)return;const d=pd;pd=null;if(d.long)return lacher();const dx=e.clientX-d.x,dy=e.clientY-d.y;
  if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy))return go(R.page+(dx<0?1:-1));if(Math.hypot(dx,dy)>10)return;
  const W=stage.clientWidth;if(e.clientX<W*.3)go(R.page-1);else if(e.clientX>W*.7)go(R.page+1);else toggleTop(true)});
-stage.addEventListener('pointercancel',()=>{clearTimeout(lpT);pd=null});
+stage.addEventListener('pointercancel',()=>{clearTimeout(lpT);pd=null;prise=null;clearHl()});
 stage.addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('keydown',e=>{if(!$('#rd').classList.contains('on')||document.querySelector('.sheet.on'))return;if(e.key==='ArrowRight'||e.key===' ')go(R.page+1);if(e.key==='ArrowLeft')go(R.page-1)});
 let rzT;addEventListener('resize',()=>{clearTimeout(rzT);rzT=setTimeout(()=>{if($('#rd').classList.contains('on'))layout(pos(R.id))},150)});
 
 /* ---------- choix du mot ---------- */
 function caretAt(x,y){if(document.caretPositionFromPoint){const p=document.caretPositionFromPoint(x,y);if(p)return{node:p.offsetNode,off:p.offset}}if(document.caretRangeFromPoint){const r=document.caretRangeFromPoint(x,y);if(r)return{node:r.startContainer,off:r.startOffset}}}
-const WCH=/[\p{L}\p{M}\p{N}'’-]/u;
-function clearHl(){try{CSS.highlights?.delete('pick')}catch(e){}}
-let cur=null;
-function pickAt(x,y){const c=caretAt(x,y);if(!c||c.node.nodeType!==3||!flow.contains(c.node))return;const t=c.node.data;let s=c.off,e=c.off;
- while(s>0&&WCH.test(t[s-1]))s--;while(e<t.length&&WCH.test(t[e]))e++;while(s<e&&/['’-]/.test(t[s]))s++;while(e>s&&/['’-]/.test(t[e-1]))e--;if(e<=s)return;
- const r=document.createRange();r.setStart(c.node,s);r.setEnd(c.node,e);const b=r.getBoundingClientRect();if(x<b.left-10||x>b.right+10||y<b.top-10||y>b.bottom+10)return;
- const word=t.slice(s,e);if(!/\p{L}/u.test(word))return;
- try{if(window.Highlight&&CSS.highlights)CSS.highlights.set('pick',new Highlight(r))}catch(err){}navigator.vibrate?.(10);
- const blk=c.node.parentElement.closest('p,li,blockquote,h2,h3,td,pre,div,section')||c.node.parentElement;const tw=document.createTreeWalker(blk,NodeFilter.SHOW_TEXT);let off=0,n;while((n=tw.nextNode())&&n!==c.node)off+=n.data.length;
- const para=blk.textContent.replace(/\s+/g,' ').trim(),all=blk.textContent,a=off+s;let sent={text:para.slice(0,500),ws:-1,we:-1};
- const re=/[^.!?…]+(?:[.!?…]+["”’)\]]*|$)\s*/g;let m;while((m=re.exec(all))){if(!m[0])break;if(m.index<=a&&a<m.index+m[0].length){const lead=m[0].length-m[0].trimStart().length;const ws=a-m.index-lead;sent={text:m[0].trim(),ws,we:ws+word.length};break}}
- const ch=[...R.chs].reverse().find(c=>c.page<=R.page);
- cur={word,sent,para,book:R.title,author:R.author,page:R.page+1,chap:ch?.title||'',info:null,card:null};openWord()}
-function ctxNode(el,text,ws,we){el.textContent='';if(ws<0||text.slice(ws,we)===''){el.textContent=text;return}el.append(text.slice(0,ws));const b=document.createElement('b');b.textContent=text.slice(ws,we);el.append(b,text.slice(we))}
+const MOTS=/[\p{L}\p{N}](?:[\p{L}\p{M}\p{N}'’-]*[\p{L}\p{M}\p{N}])?/gu;
+const mots=t=>[...t.matchAll(MOTS)].map(m=>({s:m.index,e:m.index+m[0].length}));
+const hl=(n,rs,pr=0)=>{if(!window.Highlight||!CSS.highlights)return;const h=new Highlight(...rs);h.priority=pr;CSS.highlights.set(n,h)};
+function clearHl(){CSS.highlights?.delete('pick')}
+let cur=null,prise=null;
+const blocDe=n=>n.parentElement.closest('p,li,blockquote,h2,h3,td,pre,div,section')||n.parentElement;
+const decal=(blk,node)=>{const w=document.createTreeWalker(blk,NodeFilter.SHOW_TEXT);let o=0,n;while((n=w.nextNode())&&n!==node)o+=n.data.length;return o};
+function plage(blk,a,b){const w=document.createTreeWalker(blk,NodeFilter.SHOW_TEXT),r=document.createRange();let o=0,n,ok=false;while(n=w.nextNode()){const f=o+n.data.length;if(!ok&&a<f){r.setStart(n,a-o);ok=true}if(b<=f){r.setEnd(n,b-o);break}o=f}return r}
+/* Appui long : on attrape un mot. Doigt toujours posé, on glisse pour prendre une expression ou une phrase. On lève : la fiche s'ouvre. */
+function pickAt(x,y){prise=null;const c=caretAt(x,y);if(!c||c.node.nodeType!==3||!flow.contains(c.node))return;const blk=blocDe(c.node),all=blk.textContent,M=mots(all),o=decal(blk,c.node)+c.off,i=M.findIndex(m=>m.s<=o&&o<=m.e);if(i<0)return;
+ const rs=[...plage(blk,M[i].s,M[i].e).getClientRects()];if(!rs.some(b=>x>=b.left-10&&x<=b.right+10&&y>=b.top-10&&y<=b.bottom+10))return;
+ prise={blk,all,M,i,a:i,b:i};surligner();navigator.vibrate?.(10)}
+function surligner(){const p=prise;hl('pick',[plage(p.blk,p.M[p.a].s,p.M[p.b].e)],2)}
+function etendre(x,y){const p=prise,c=caretAt(x,y);if(!p||!c||c.node.nodeType!==3||!flow.contains(c.node))return;let k;
+ if(p.blk.contains(c.node)){const o=decal(p.blk,c.node)+c.off;k=p.M.findIndex(m=>o<=m.e);if(k<0)k=p.M.length-1}else k=p.blk.compareDocumentPosition(c.node)&Node.DOCUMENT_POSITION_FOLLOWING?p.M.length-1:0;
+ const a=Math.min(p.i,k),b=Math.max(p.i,k);if(a!==p.a||b!==p.b){p.a=a;p.b=b;surligner()}}
+function lacher(){const p=prise;prise=null;if(!p)return;const A=p.M[p.a].s,B=p.M[p.b].e;let d=0,f=p.all.length,m;
+ // de la phrase du premier mot à celle du dernier
+ const re=/[^.!?…]+(?:[.!?…]+["”’)\]]*|$)\s*/g;let deb=false;while((m=re.exec(p.all))){const fin=m.index+m[0].length;if(!deb&&A<fin){d=m.index;deb=true}if(B<=fin){f=fin;break}}
+ const brut=p.all.slice(d,f),lead=brut.length-brut.trimStart().length,text=brut.trim().replace(/\s/g,' '),W=mots(text),sel=W.flatMap((w,i)=>w.s+d+lead>=A&&w.e+d+lead<=B?[i]:[]);if(!sel.length)return;
+ cur=fiche({sent:{text},W,sel,para:p.all.replace(/\s+/g,' ').trim(),book:R.title,author:R.author,page:R.page+1,chap:R.ch?.title||''});openWord()}
+const LONG=6; // au-delà, c'est un passage à traduire et citer, pas une carte
+function fiche(c){const marks=[];for(const i of c.sel){const l=marks.at(-1);if(l&&c.sel.includes(i-1))l[1]=c.W[i].e;else marks.push([c.W[i].s,c.W[i].e])}
+ return{...c,marks,passage:c.sel.length>LONG,word:marks.map(([a,b])=>c.sent.text.slice(a,b)).join(' ').replace(/\s+/g,' '),info:null,card:null,auto:false,choix:null}}
+/* Dans la fiche, toucher un autre mot de la phrase l'ajoute (« fill » … « out », même séparés) */
+let tapT;async function toucher(i){const c=cur;let sel;if(c.passage)sel=[i];else if(c.sel.includes(i)){sel=c.sel.filter(k=>k!==i);if(!sel.length)return}else sel=[...c.sel,i].sort((a,b)=>a-b);
+ cur=fiche({...c,sel});if(c.auto&&c.card)await Store.del('cards',c.card.id);openWord(350)}
+function ctxNode(el,text,marks){el.textContent='';let o=0;for(const[a,b]of marks||[]){if(a<o||b<=a||b>text.length)continue;const n=document.createElement('b');n.textContent=text.slice(a,b);el.append(text.slice(o,a),n);o=b}el.append(text.slice(o))}
+function ctxMots(el,c){el.textContent='';let o=0;c.W.forEach((w,i)=>{const n=document.createElement(c.sel.includes(i)?'b':'span');n.dataset.w=i;n.textContent=c.sent.text.slice(w.s,w.e);el.append(c.sent.text.slice(o,w.s),n);o=w.e});el.append(c.sent.text.slice(o))}
+$('#wCtx').onclick=e=>{const n=e.target.closest('[data-w]');if(n&&cur)toucher(+n.dataset.w)};
 function para(t,cls){const p=document.createElement('p');p.textContent=t;if(cls)p.className=cls;return p}
 function pron(el,v){el.textContent='';const ipa=v?.us;if(!ipa)return;const s=document.createElement('span');s.className='syl';const a=accent(ipa);
  if(a){s.append(ipa.slice(0,a[0]));const b=document.createElement('span');b.className='acc';b.textContent=ipa.slice(a[0],a[1]);s.append(b,ipa.slice(a[1]))}else s.textContent=ipa;
  const t=document.createElement('span');t.className='meta';t.textContent=v.reg||'US';el.append(s,t)}
 
-function openWord(){$('#wWord').textContent=cur.word;$('#wPron').textContent='';$('#wNat').textContent='';ctxNode($('#wCtx'),cur.sent.text,cur.sent.ws,cur.sent.we);
- $('#wSentOut').classList.add('hide');$('#wNote').classList.add('hide');$('#nDone').classList.add('hide');$('#noteTxt').value='';$('#nPara').checked=false;
- $('#wBody').innerHTML='<div class="glow" style="margin:22px 0 10px"></div><p class="muted">Recherche du mot…</p>';setAdd();openSheet('wd');lookup(cur)}
+function openWord(delai=0){const c=cur,P=c.passage;$('#wWord').textContent=P?'Passage':c.word;$('#wPron').textContent='';$('#wNat').textContent='';ctxMots($('#wCtx'),c);
+ for(const x of['#wSentOut','#wNote','#nDone'])$(x).classList.add('hide');$('#wAdd').classList.toggle('hide',P);$('#wSent').classList.toggle('hide',P);$('#noteTxt').value='';$('#nPara').checked=false;
+ $('#wBody').innerHTML=`<div class="glow" style="margin:22px 0 10px"></div><p class="muted">${P?'Traduction du passage…':'Recherche…'}</p>`;setAdd();openSheet('wd');clearTimeout(tapT);tapT=setTimeout(()=>{if(c===cur)(P?passage:lookup)(c)},delai)}
+const errTrad=e=>navigator.onLine===false?'Tu es hors ligne : la traduction demande du réseau.':e.message==='quota'?'Quota gratuit du jour atteint : la traduction de phrases revient demain.':'La traduction n’a pas abouti.';
+async function passage(c){const body=$('#wBody');let t;try{t=await traduire(c.word)}catch(e){t=errTrad(e)}if(c!==cur)return;body.textContent='';body.append(para(t,'sens'))}
 async function lookup(c){const body=$('#wBody');
- try{const v=await chercher(c.word);if(c!==cur)return;c.info=v;showInfo(body,v);if(S.auto&&!c.card&&!findCard(v)&&v.fr.length)await addCard();setAdd()}
- catch(e){if(c!==cur)return;body.textContent='';body.append(para(navigator.onLine===false?'Tu es hors ligne et ce mot n’a pas encore été consulté.':'Ce mot est introuvable dans le dictionnaire.'),liens(c.word))}}
+ try{const v=await(c.sel.length>1?chercherExpr(c.word):chercher(c.word));if(c!==cur)return;c.info=v;showInfo(body,v);if(S.auto&&!c.card&&!findCard(v)&&v.fr.length){c.auto=true;await addCard(c)}if(c===cur)setAdd();else if(c.auto&&c.card)await Store.del('cards',c.card.id)}
+ catch(e){if(c!==cur)return;body.textContent='';body.append(para(navigator.onLine===false?'Tu es hors ligne et ce mot n’a pas encore été consulté.':'Introuvable dans le dictionnaire.'),liens(c.word))}}
 function liens(w){const r=document.createElement('div');r.className='row';const enc=encodeURIComponent(w.toLowerCase());
  for(const[l,u]of[['WordReference','https://www.wordreference.com/enfr/'+enc],['Merriam-Webster','https://www.merriam-webster.com/dictionary/'+enc]]){const a=document.createElement('a');a.className='lnk';a.href=u;a.target='_blank';a.rel='noopener';a.textContent=l;r.append(a)}return r}
 function showInfo(body,v){body.textContent='';pron($('#wPron'),v.mot);$('#wNat').textContent=v.lemme.toLowerCase()!==cur.word.toLowerCase()?'de « '+v.lemme+' »':'';const c=cur;
@@ -103,15 +121,28 @@ function showInfo(body,v){body.textContent='';pron($('#wPron'),v.mot);$('#wNat')
    b.onclick=async()=>{const on=c.choix??(c.choix=[]),k=on.indexOf(w);if(k>=0)on.splice(k,1);else on.push(w);v.fr=on.length?[...on]:v.defaut;v.nature=g.nature;v.def=g.def||v.def;body.querySelectorAll('.trads button').forEach(x=>x.setAttribute('aria-pressed',v.fr.includes(x.textContent)));
     const k2=c.card||findCard(v);if(k2){k2.fr=v.fr.join(' · ');k2.nature=v.nature;k2.def=v.def;await Store.put('cards',k2)}};t.append(b)}d.append(t)}
   if(g.def)d.append(para(g.def,'def'));body.append(d)}
- body.append(para(v.groupes.some(g=>g.fr.length)?'Touche la traduction qui convient à la phrase : c’est elle qui ira sur ta carte.':'Pas de traduction dans le dictionnaire pour ce mot.','src'))}
+ body.append(para(v.groupes.some(g=>g.fr.length)?'Touche la traduction qui convient. Une expression ? Touche aussi ses autres mots dans la phrase.':'Pas de traduction dans le dictionnaire pour ce mot.','src'))}
 const norm=s=>String(s||'').toLowerCase().trim();
 function findCard(v){const k=norm(v?.lemme||cur.word);return Store.all('cards').find(c=>norm(c.lemme)===k)}
 function setAdd(){const b=$('#wAdd'),ex=cur&&(cur.card||(cur.info&&findCard(cur.info)));b.textContent=ex?'Dans mes mots ✓':'Ajouter aux mots';b.classList.toggle('solid',!ex)}
-async function addCard(){const v=cur.info||{lemme:cur.word,fr:[]};const c={id:uid(),word:cur.word,lemme:v.lemme,us:v.us||'',reg:v.reg||'',nature:v.nature||'',fr:v.fr.join(' · '),def:v.def||'',ctx:cur.sent.text,ws:cur.sent.ws,we:cur.sent.we,book:cur.book,page:cur.page,created:Date.now(),due:Date.now(),ivl:0,ease:2.5,reps:0};cur.card=c;await Store.put('cards',c)}
+async function addCard(o=cur){const v=o.info||{lemme:o.word,fr:[]};const c={id:uid(),word:o.word,lemme:v.lemme,us:v.us||'',reg:v.reg||'',nature:v.nature||'',fr:v.fr.join(' · '),def:v.def||'',ctx:o.sent.text,marks:o.marks.map(m=>m.join('-')).join(','),book:o.book,page:o.page,created:Date.now(),due:Date.now(),ivl:0,ease:2.5,reps:0};o.card=c;await Store.put('cards',c)}
 $('#wAdd').onclick=async()=>{const ex=cur.card||findCard(cur.info);if(ex){await Store.del('cards',ex.id);cur.card=null;toast('Retiré de tes mots')}else{await addCard();toast('Ajouté à tes mots')}setAdd()};
-$('#wSay').onclick=()=>say(cur.info?.lemme&&cur.word.length<3?cur.info.lemme:cur.word);
+$('#wSay').onclick=()=>say(cur.info?.lemme&&cur.word.length<2?cur.info.lemme:cur.word);
 $('#wSent').onclick=async()=>{const o=$('#wSentOut'),c=cur;o.classList.remove('hide');o.textContent='Traduction…';
- try{const t=await traduire(c.sent.text);if(c===cur)o.textContent=t}catch(e){if(c===cur)o.textContent=e.message==='quota'?'Quota gratuit du jour atteint : la traduction de phrases revient demain.':'La traduction n’a pas abouti.'}};
+ try{const t=await traduire(c.sent.text);if(c===cur)o.textContent=t}catch(e){if(c===cur)o.textContent=errTrad(e)}};
+
+/* ---------- mots appris, dorés dans le texte ----------
+   Un seul passage sur le chapitre affiché, sans toucher au texte : le navigateur colore des plages. */
+function formes(c){const F=new Set([c.word,c.lemme].map(norm)),w=norm(c.lemme),v=/verbe/.test(c.nature),n=/^nom/.test(c.nature);if(w.length<3||/\s/.test(w)||!(v||n))return F;
+ F.add(/[^aeiou]y$/.test(w)?w.slice(0,-1)+'ies':/(s|x|z|ch|sh|o)$/.test(w)?w+'es':w+'s');
+ if(v){const d=/^[^aeiou]*[aeiou][^aeiouwxy]$/.test(w)?w+w.at(-1):w;F.add(/e$/.test(w)?w+'d':/[^aeiou]y$/.test(w)?w.slice(0,-1)+'ied':d+'ed');F.add(/[^e]e$/.test(w)?w.slice(0,-1)+'ing':d+'ing')}return F}
+function dorer(){if(!window.Highlight||!CSS.highlights)return;if(!S.or||!R.ch){CSS.highlights.delete('su');return}
+ const T=new Map();for(const c of Store.all('cards')){const L=norm(c.lemme),k=L.indexOf(' '),F=k<0?[...formes(c)]:[...formes({word:L.slice(0,k),lemme:L.slice(0,k),nature:'verbe'})].map(f=>f+L.slice(k)).concat(norm(c.word));
+  for(const f of F){const e=f.replace(/’/g,"'"),j=e.indexOf(' '),t=j<0?e:e.slice(0,j),q=j<0?'':e.slice(j);if(!T.has(t))T.set(t,new Set());T.get(t).add(q)}}
+ const out=[];if(T.size){const w=document.createTreeWalker(R.ch.el,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode()){const t=n.data.toLowerCase().replace(/[’\n]/g,x=>x==='’'?"'":' ');if(t.length!==n.data.length)continue;
+  for(const m of t.matchAll(MOTS)){const Q=T.get(m[0])||T.get(m[0].replace(/'s$/,''));if(!Q)continue;const e=m.index+m[0].length;let fin=-1;for(const q of Q)if(!q||(t.startsWith(q,e)&&!/[\p{L}\p{N}]/u.test(t[e+q.length]||'')))fin=Math.max(fin,e+q.length);
+   if(fin>0)out.push(new StaticRange({startContainer:n,startOffset:m.index,endContainer:n,endOffset:fin}))}}}
+ hl('su',out,1)}
 
 /* ---------- notes ---------- */
 $('#wCite').onclick=()=>{$('#wNote').classList.toggle('hide');$('#noteTxt').focus()};
@@ -120,7 +151,7 @@ const notePath=t=>(S.path||'Lectures/{titre}').replace('{titre}',t.replace(/[\\/
 const obs=n=>'obsidian://new?'+(S.vault?'vault='+encodeURIComponent(S.vault)+'&':'')+'file='+encodeURIComponent(notePath(n.book))+'&content='+encodeURIComponent('\n'+md(n))+'&append=true';
 function noteActs(n,box){const a=document.createElement('a');a.className='pill';a.style.cssText='display:inline-flex;align-items:center;min-height:44px;text-decoration:none';a.href=obs(n);a.textContent='Envoyer à Obsidian';const c=document.createElement('button');c.className='lnk';c.textContent='Copier en Markdown';c.onclick=()=>copy(md(n));box.append(a,c)}
 async function copy(t){try{await navigator.clipboard.writeText(t);toast('Copié')}catch(e){toast('Copie refusée par le navigateur')}}
-$('#nSave').onclick=async()=>{const n={id:uid(),quote:$('#nPara').checked?cur.para:cur.sent.text,comment:$('#noteTxt').value.trim(),book:cur.book,author:cur.author,page:cur.page,chap:cur.chap,word:cur.word,created:Date.now()};
+$('#nSave').onclick=async()=>{const n={id:uid(),quote:$('#nPara').checked?cur.para:cur.passage?cur.sent.text.slice(cur.marks[0][0],cur.marks.at(-1)[1])+(cur.sent.text.slice(cur.marks.at(-1)[1]).match(/^[.!?…]+["”’)\]]*/)?.[0]||''):cur.sent.text,comment:$('#noteTxt').value.trim(),book:cur.book,author:cur.author,page:cur.page,chap:cur.chap,word:cur.word,created:Date.now()};
  await Store.put('notes',n);$('#noteTxt').value='';const d=$('#nDone');d.textContent='';d.classList.remove('hide');noteActs(n,d);toast('Note enregistrée')};
 
 /* ---------- révision ---------- */
@@ -138,7 +169,7 @@ function renderCards(){$('#tAll').textContent=`Toutes (${Store.all('cards').leng
  else{rv.innerHTML=`<div class="card"><div class="meta">${queue.length} à revoir · ${esc(c.book)}, p. ${c.page}</div><div class="lem"><b>${esc(c.lemme)}</b><button class="ic tts" id="cSay" aria-label="Écouter la prononciation américaine"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg></button></div><div class="pron" id="cPron"></div><p class="ctxq" id="cCtx"></p>
   ${shown?`<div class="ans"><div class="meta">${esc(c.nature)}</div><div class="frs">${esc(c.fr||'—')}</div>${c.sens?`<p class="sens">${esc(c.sens)}</p>`:''}${c.def?`<p class="def">${esc(c.def)}</p>`:''}${c.expr?`<p class="expr">${esc(c.expr)}</p>`:''}</div>
   <div class="grades">${['À revoir','Difficile','Bien','Facile'].map((l,g)=>`<button data-g="${g}">${l}<small>${fmtIvl(g===0?0:sched(c,g).ivl)}</small></button>`).join('')}</div>`:`<button class="pill solid" id="show" style="margin-top:auto;align-self:flex-start">Voir la traduction</button>`}</div>`;
-  pron($('#cPron'),c);ctxNode($('#cCtx'),c.ctx||'',c.ws??-1,c.we??-1);
+  pron($('#cPron'),c);ctxNode($('#cCtx'),c.ctx||'',c.marks?c.marks.split(',').map(m=>m.split('-').map(Number)):c.ws>=0?[[c.ws,c.we]]:[]);
   $('#show')?.addEventListener('click',()=>{shown=true;renderCards()});
   $('#cSay').addEventListener('click',()=>say(c.lemme));
   rv.querySelectorAll('[data-g]').forEach(b=>b.onclick=async()=>{const g=+b.dataset.g,n=sched(c,g);queue.shift();if(g===0)queue.push(n);shown=false;await Store.put('cards',n);renderCards()})}
@@ -162,17 +193,18 @@ $('#goNotes').onclick=$('#ntB').onclick=()=>{view('notes');renderNotes()};
 
 /* ---------- feuilles ---------- */
 function openSheet(id){$$('.sheet').forEach(s=>s.classList.toggle('on',s.id===id));$('#scrim').classList.add('on');toggleTop(false)}
-function closeSheets(){$$('.sheet').forEach(s=>s.classList.remove('on'));$('#scrim').classList.remove('on');clearHl();cur=null}
+function closeSheets(){$$('.sheet').forEach(s=>s.classList.remove('on'));$('#scrim').classList.remove('on');clearHl();cur=null;dorer()}
 $('#scrim').onclick=closeSheets;$$('[data-close]').forEach(b=>b.onclick=closeSheets);
 addEventListener('keydown',e=>{if(e.key==='Escape')closeSheets()});
 $('#tocB').onclick=()=>{const ch=[...R.chs].reverse().find(c=>c.page<=R.page);$('#tocL').innerHTML=R.chs.map((c,i)=>`<a data-i="${i}" class="${c===ch?'cur':''}">${esc(c.title)}<span>${c.page+1}</span></a>`).join('');openSheet('tc')};
 $('#tocL').addEventListener('click',e=>{const a=e.target.closest('[data-i]');if(!a)return;closeSheets();go(R.chs[+a.dataset.i].page)});
 function syncSet(){$('#sSize').value=S.size;$('#oSize').textContent=S.size+' px';$('#sLh').value=S.lh;$('#oLh').textContent=(+S.lh).toFixed(2);$('#sMg').value=S.margin;$('#oMg').textContent=S.margin+' px';
- $$('[data-font]').forEach(b=>b.classList.toggle('on',b.dataset.font===S.font));$('#sAuto').checked=S.auto;$('#sNotes').checked=S.notes;$('#sVault').value=S.vault;$('#sPath').value=S.path;document.body.classList.toggle('notes',!!S.notes)}
+ $$('[data-font]').forEach(b=>b.classList.toggle('on',b.dataset.font===S.font));$('#sAuto').checked=S.auto;$('#sOr').checked=S.or;$('#sNotes').checked=S.notes;$('#sVault').value=S.vault;$('#sPath').value=S.path;document.body.classList.toggle('notes',!!S.notes)}
 $('#setB').onclick=()=>{syncSet();openSheet('st')};
 let reT;function setS(k,v){S[k]=v;LS.set('set',S);syncSet();if(['size','lh','margin','font'].includes(k)&&R.id){clearTimeout(reT);const fr=pos(R.id);reT=setTimeout(()=>layout(fr),120)}}
 $('#sSize').oninput=e=>setS('size',+e.target.value);$('#sLh').oninput=e=>setS('lh',+e.target.value);$('#sMg').oninput=e=>setS('margin',+e.target.value);
 $$('[data-font]').forEach(b=>b.onclick=()=>setS('font',b.dataset.font));
+$('#sOr').onchange=e=>setS('or',e.target.checked);
 $('#sAuto').onchange=e=>setS('auto',e.target.checked);$('#sNotes').onchange=e=>{setS('notes',e.target.checked);renderHome()};
 $('#sVault').onchange=e=>setS('vault',e.target.value.trim());$('#sPath').onchange=e=>setS('path',e.target.value.trim()||'Lectures/{titre}');
 

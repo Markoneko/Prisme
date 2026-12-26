@@ -22,12 +22,18 @@ function groupes(es){const G=[];for(const e of es){const S=(e.senses||[]).flatMa
  G.push({nature:NAT[e.partOfSpeech]||e.partOfSpeech||'',fr:fr.slice(0,6),def:S[0].definition||''})}
  return G.sort((a,b)=>(b.fr.length>0)-(a.fr.length>0)).slice(0,3)}
 
+/* Expression : telle quelle, puis avec le premier mot ramené à sa base (filled out → fill out), sinon traduction */
+async function chercherExpr(brut){const e=brut.toLowerCase().replace(/’/g,"'"),k=e.indexOf(' ');
+ const essai=async x=>{try{return await chercher(x)}catch(err){if(err instanceof TypeError)throw err}};
+ let v=await essai(e),base=e;if(!v){const p=await essai(e.slice(0,k));if(p&&p.lemme.toLowerCase()!==e.slice(0,k)){base=p.lemme+e.slice(k);v=await essai(base)}}
+ if(v)return v;const t=await traduire(base);return{lemme:base,us:'',reg:'',mot:{us:''},groupes:[{nature:'expression',fr:[t],def:''}],fr:[t],defaut:[t],nature:'expression',def:''}}
+
 async function chercher(brut){let w=brut.replace(/’/g,"'").replace(/'s$/i,''),es=[];
  try{es=await entrees(w.toLowerCase())}catch(e){if(e instanceof TypeError)throw e}
  if(!es.length&&w!==w.toLowerCase())es=await entrees(w);if(!es.length)throw new Error('absent');
  const mot=phon(es);let lemme=w.toLowerCase(),tous=es,lp=mot;
  const f=es.flatMap(e=>e.senses||[]).find(estForme);
- if(f){const l=f.definition.match(FORME)[1];if(l.toLowerCase()!==lemme)try{const b=await entrees(l);if(b.length){tous=[...b,...es];lemme=l;lp=phon(b)}}catch(e){}}
+ if(f){const l=((/ /.test(lemme)&&f.definition.match(/\b(?:of|for) ([a-z][a-z' -]*?)\.?$/i))||f.definition.match(FORME))[1];if(l.toLowerCase()!==lemme)try{const b=await entrees(l);if(b.length){tous=[...b,...es];lemme=l;lp=phon(b)}}catch(e){}}
  const G=groupes(tous);if(!G.length)throw new Error('absent');
  if(!G.some(g=>g.fr.length))try{const t=await traduire(lemme);if(t&&t.toLowerCase()!==lemme.toLowerCase())G[0].fr=[t]}catch(e){}
  const fr=G[0].fr.slice(0,3);return{lemme,...lp,mot:mot.us?mot:lp,groupes:G,fr,defaut:fr,nature:G[0].nature,def:G[0].def}}

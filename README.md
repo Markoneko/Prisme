@@ -17,25 +17,25 @@ Une liseuse ePub pour progresser en anglais en lisant. Elle s'installe sur le t�
 - [x] Appui long sur un mot : traductions, nature, définition en anglais
 - [x] Prononciation américaine en API, syllabe accentuée mise en valeur
 - [x] Écoute du mot avec la voix américaine du téléphone
+- [x] Expressions et *phrasal verbs* : appui long puis glisser, ou toucher les autres mots dans la fiche
 - [x] Choix de la traduction qui convient à la phrase
 - [x] Traduction de la phrase entière
 
 ### Retenir
 - [x] Mot ajouté aux cartes par défaut, avec sa phrase
+- [x] Mots appris dorés dans le texte (réglable)
 - [x] À l'ouverture, révision des mots en cours (répétition espacée)
 - [x] Export CSV, sauvegarde et restauration
 
 ### Noter (en option)
-- [x] Citation avec livre, page et commentaire
+- [x] Citation d'une phrase, d'un passage ou du paragraphe, avec livre, page et commentaire
 - [x] Envoi vers une note Obsidian, ou copie en Markdown
 
 ### Hors ligne
 - [x] Appli, livres et mots déjà consultés disponibles sans réseau
 
 ### Pistes
-- [ ] Expressions et *phrasal verbs* (sélection de plusieurs mots)
 - [ ] Recherche dans le livre
-- [ ] Mots déjà appris signalés dans le texte
 - [ ] Interface en anglais
 
 ## Organisation
