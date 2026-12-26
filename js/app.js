@@ -10,11 +10,12 @@ function buildSample(){const frag=document.createDocumentFragment(),chs=[];
 /* ---------- accueil ---------- */
 const pos=id=>LS.get('pos.'+id,0);
 function dueCards(){const n=Date.now();return Store.all('cards').filter(c=>(c.due||0)<=n)}
+const couv=b=>/^data:image\/jpeg;base64,/.test(b.couv||'')?`<img class="couv" src="${esc(b.couv)}" alt="">`:'';
 function renderHome(){
  const due=dueCards().length;$('#dueN').textContent=due;$('#revBox').classList.toggle('hide',!due);
  const last=books().find(b=>b.id===LS.get('last'));
- $('#resBox').innerHTML=last?`<button class="resume" data-open="${esc(last.id)}"><p class="cue">Reprendre</p><b>${esc(last.title)}</b><span>${esc(last.author)} · ${Math.round(pos(last.id)*100)} %</span></button>`:'';
- $('#books').innerHTML=books().map(b=>{const p=Math.round(pos(b.id)*100);return`<div class="bk"><button class="open" data-open="${esc(b.id)}"><span class="t">${esc(b.title)}</span><span class="a">${esc(b.author)}${b.sample?' · <span class="smp">extrait d’exemple</span>':''}</span><span class="prog"><i style="width:${p}%"></i></span></button>${b.sample?'<span></span>':`<button class="ic" data-del="${esc(b.id)}" aria-label="Retirer ce livre"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`}</div>`}).join('');
+ $('#resBox').innerHTML=last?`<button class="resume" data-open="${esc(last.id)}">${couv(last)}<span class="tx"><span class="cue">Reprendre</span><b>${esc(last.title)}</b><span>${esc(last.author)} · ${Math.round(pos(last.id)*100)} %</span></span></button>`:'';
+ $('#books').innerHTML=books().map(b=>{const p=Math.round(pos(b.id)*100);return`<div class="bk"><button class="open" data-open="${esc(b.id)}">${couv(b)}<span class="tx"><span class="t">${esc(b.title)}</span><span class="a">${esc(b.author)}${b.sample?' · <span class="smp">extrait d’exemple</span>':''}</span><span class="prog"><i style="width:${p}%"></i></span></span></button>${b.sample?'<span></span>':`<button class="ic" data-del="${esc(b.id)}" aria-label="Retirer ce livre"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`}</div>`}).join('');
 }
 $('#home').addEventListener('click',async e=>{const o=e.target.closest('[data-open]');if(o)return openBook(o.dataset.open);const d=e.target.closest('[data-del]');if(!d)return;
  if(d.dataset.sure!=='1'){d.dataset.sure='1';d.style.color='#ff9a8f';toast('Touche encore pour retirer ce livre');setTimeout(()=>{d.dataset.sure='';d.style.color=''},3000);return}
@@ -22,7 +23,7 @@ $('#home').addEventListener('click',async e=>{const o=e.target.closest('[data-op
 function showErr(m){const e=$('#err');e.textContent=m;e.classList.toggle('hide',!m)}
 async function importBook(f){showErr('');ld(true,'Import…');
  try{const buf=await f.arrayBuffer();const ep=await parseEpub(buf);const id=uid();await IDB.put({id,data:buf});
-  LS.set('books',[{id,title:ep.title,author:ep.author,added:Date.now()},...LS.get('books',[])]);navigator.storage?.persist?.();ld(false);openBook(id)}
+  LS.set('books',[{id,title:ep.title,author:ep.author,couv:await vignette(ep),added:Date.now()},...LS.get('books',[])]);navigator.storage?.persist?.();ld(false);openBook(id)}
  catch(err){ld(false);view('home');showErr(err.message==='drm'?'Ce livre est protégé par DRM : il ne peut pas être ouvert ici.':'Ce fichier n’a pas pu être lu comme un ePub.')}}
 $('#file').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)importBook(f)});
 function ld(on,t){$('#loading').classList.toggle('on',on);if(t)$('#ldTxt').textContent=t}
@@ -38,16 +39,20 @@ async function openBook(id){ld(true,'Ouverture…');
  try{const meta=books().find(b=>b.id===id);let bk,langue='en';
   if(id==='alice')bk=buildSample();else{const rec=await IDB.get(id);if(!rec)throw 0;const ep=await parseEpub(rec.data);langue=ep.lang;bk=await build(ep,(i,n)=>$('#ldTxt').textContent=`Mise en page… ${Math.round(i/n*100)} %`)}
   flow.lang=langue;flow.textContent='';flow.append(bk.frag);const end=document.createElement('span');end.id='end';flow.append(end);
+  await Promise.race([Promise.all([...flow.querySelectorAll('img')].map(i=>i.complete||new Promise(r=>i.onload=i.onerror=r))),new Promise(r=>setTimeout(r,5000))]);
   R={id,title:meta.title,author:meta.author,chs:bk.chs,page:0,total:1,step:1};$('#bkT').textContent=meta.title;
   view('rd');await document.fonts?.ready;layout(pos(id));LS.set('last',id)}
  catch(e){showErr('Impossible d’ouvrir ce livre.')}ld(false)}
 function applyStyle(){flow.style.fontSize=S.size+'px';flow.style.lineHeight=S.lh;flow.classList.toggle('sans',S.font==='sans');document.body.classList.toggle('notes',!!S.notes)}
 function layout(frac){if(!R.id)return;applyStyle();const W=stage.clientWidth,H=stage.clientHeight,m=S.margin,cw=W-2*m;
  Object.assign(flow.style,{left:m+'px',width:cw+'px',height:(H-36)+'px',columnWidth:cw+'px',columnGap:2*m+'px',transition:'none',transform:'none'});
+ R.ch=null;flow.classList.remove('un'); // tout le livre, le temps de compter les pages
  R.step=W;const fl=flow.getBoundingClientRect().left,col=el=>Math.max(0,Math.floor((el.getBoundingClientRect().left-fl+4)/W));
- R.total=col($('#end'))+1;R.chs.forEach(c=>c.page=col(c.el));go(Math.round(frac*(R.total-1)),true)}
-function go(p,instant){if(!R.id)return;p=Math.max(0,Math.min(R.total-1,p));R.page=p;flow.style.transition=instant?'none':'';
- if(instant)requestAnimationFrame(()=>flow.style.transition='');flow.style.transform=`translateX(${-p*R.step}px)`;
+ R.total=col($('#end'))+1;R.chs.forEach(c=>c.page=col(c.el));flow.classList.add('un');go(Math.round(frac*(R.total-1)),true)}
+function go(p,instant){if(!R.id)return;p=Math.max(0,Math.min(R.total-1,p));R.page=p;
+ // Un seul chapitre affiché à la fois : c'est ce qui rend le tournage rapide sur un long livre
+ const ch=R.chs.findLast(c=>c.page<=p)||R.chs[0];if(ch!==R.ch){R.ch?.el.classList.remove('vu');ch.el.classList.add('vu');R.ch=ch;instant=true}
+ flow.style.transition=instant?'none':'';flow.style.transform=`translateX(${-(p-ch.page)*R.step}px)`;
  $('#pg').textContent=`${p+1} / ${R.total}`;const f=R.total>1?p/(R.total-1):1;LS.set('pos.'+R.id,f);marker(f);clearHl()}
 function marker(f){const top=stage.offsetTop,h=stage.clientHeight-20,hue=270*(1-f),m=$('#mk');m.style.top=(top+f*h)+'px';m.style.background=`hsl(${hue.toFixed(0)} ${hue>45&&hue<190?'75%':'85%'} ${hue>45&&hue<170?'46%':'58%'})`}
 function toggleTop(on){$('#top').classList.toggle('on',on)}
@@ -144,7 +149,7 @@ const csvQ=s=>'"'+String(s??'').replace(/"/g,'""')+'"';
 const csv=()=>['mot;prononciation US;traduction;sens;définition;phrase;livre;page',...Store.all('cards').map(c=>[c.lemme,c.us||c.api,c.fr,c.sens,c.def,c.ctx,c.book,c.page].map(csvQ).join(';'))].join('\n');
 function save(filename,data){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1e4)}
 $('#csv').onclick=()=>save('prisme-mots.csv','\ufeff'+csv());$('#csvCp').onclick=()=>copy(csv());
-$('#goRev').onclick=()=>openCards('rev');$('#goAll').onclick=()=>openCards('all');
+$('#goRev').onclick=()=>openCards('rev');$('#goAll').onclick=()=>openCards(dueCards().length?'rev':'all');
 
 function renderNotes(){const ns=[...Store.all('notes')].sort((a,b)=>b.created-a.created),L=$('#nList');L.textContent='';
  if(!ns.length){L.innerHTML='<div class="empty">Aucune note.<br>En lisant : appui long, puis « Citer ».</div>';return}
@@ -185,4 +190,7 @@ syncSet();renderHome();
 (async()=>{ // livre reçu par le menu Partager d'Android
  if(location.search.includes('recu')){history.replaceState(null,'','./');try{const c=await caches.open('prisme-recu'),r=await c.match('livre');if(r){const b=await r.blob();await c.delete('livre');return importBook(b)}}catch(e){}}
  if(dueCards().length)openCards('rev')})();
+(async()=>{ // couvertures des livres importés avant cette version
+ for(const b of LS.get('books',[]).filter(b=>b.couv==null)){let v='';try{const r=await IDB.get(b.id);if(r?.data)v=await vignette(await parseEpub(r.data))}catch(e){}
+  LS.set('books',LS.get('books',[]).map(x=>x.id===b.id?{...x,couv:v}:x));if(v&&$('#home').classList.contains('on'))renderHome()}})();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});

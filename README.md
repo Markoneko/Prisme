@@ -8,6 +8,7 @@ Une liseuse ePub pour progresser en anglais en lisant. Elle s'installe sur le t�
 - [x] Importer un ePub depuis le téléphone (sans DRM)
 - [x] Recevoir un livre par le menu Partager d'Android *(à valider sur téléphone)*
 - [x] Signet spectral : un trait de 3 × 20 px descend la marge gauche, du violet au rouge
+- [x] Couverture du livre dans la bibliothèque
 - [x] Page actuelle / total, sommaire, reprise là où l'on s'est arrêté
 - [x] Menu discret « Aa » : taille, interligne, marges, police
 - [x] Mode clair et mode sombre, selon le téléphone

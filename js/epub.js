@@ -12,9 +12,11 @@ async function parseEpub(buf){
  const base=opfP.includes('/')?opfP.slice(0,opfP.lastIndexOf('/')+1):'';
  const opf=xml(await zip.file(opfP).async('string'));
  const g=n=>opf.getElementsByTagNameNS('*',n)[0]?.textContent?.trim();
- const man={};for(const it of opf.getElementsByTagNameNS('*','item'))man[it.getAttribute('id')]={href:it.getAttribute('href'),type:it.getAttribute('media-type')||''};
+ const man={};for(const it of opf.getElementsByTagNameNS('*','item'))man[it.getAttribute('id')]={href:it.getAttribute('href'),type:it.getAttribute('media-type')||'',prop:it.getAttribute('properties')||''};
  const spine=[...opf.getElementsByTagNameNS('*','itemref')].map(r=>man[r.getAttribute('idref')]).filter(x=>x&&/html/.test(x.type));
- return{zip,base,spine,title:g('title')||'Sans titre',author:g('creator')||'',lang:g('language')||'en'};
+ const mc=[...opf.getElementsByTagNameNS('*','meta')].find(m=>m.getAttribute('name')==='cover')?.getAttribute('content'),im=Object.entries(man).filter(([,x])=>/^image\//.test(x.type));
+ const couv=(im.find(([,x])=>/\bcover-image\b/.test(x.prop))||im.find(([id])=>id===mc)||im.find(([id,x])=>/cover|couv/i.test(id+' '+x.href)))?.[1];
+ return{zip,base,spine,couv,title:g('title')||'Sans titre',author:g('creator')||'',lang:g('language')||'en'};
 }
 const KEEP={p:'p',div:'div',span:'span',em:'em',i:'em',b:'strong',strong:'strong',h1:'h2',h2:'h2',h3:'h3',h4:'h3',h5:'h3',h6:'h3',blockquote:'blockquote',ul:'ul',ol:'ol',li:'li',br:'br',hr:'hr',sup:'sup',sub:'sub',a:'span',small:'small',section:'div',article:'div',figure:'div',figcaption:'p',pre:'pre',code:'code',table:'table',tbody:'tbody',tr:'tr',td:'td',th:'th',cite:'cite',q:'q',dl:'div',dt:'p',dd:'p',u:'u',s:'s',aside:'div',header:'div',footer:'div',center:'div'};
 const DROP=new Set(['script','style','head','title','noscript','iframe','object','embed','video','audio','link','meta','form','input','button']);
@@ -35,3 +37,8 @@ async function build(ep,prog){const frag=document.createDocumentFragment(),chs=[
   if(!sec.textContent.trim()&&!sec.querySelector('img'))continue;
   const h=sec.querySelector('h2,h3');chs.push({el:sec,title:(h?.textContent||doc.title||('Partie '+(chs.length+1))).replace(/\s+/g,' ').trim().slice(0,80)});frag.append(sec)}
  return{frag,chs}}
+
+/* Vignette de couverture (JPEG léger), ou '' si le livre n'en a pas */
+async function vignette(ep){const f=ep.couv&&ep.zip.file(res(ep.base,ep.couv.href));if(!f)return'';const u=URL.createObjectURL(new Blob([await f.async('arraybuffer')],{type:ep.couv.type}));
+ try{const i=new Image();i.src=u;await i.decode();const w=180,h=270,k=Math.max(w/i.naturalWidth,h/i.naturalHeight),c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);
+  x.drawImage(i,(w-i.naturalWidth*k)/2,(h-i.naturalHeight*k)/2,i.naturalWidth*k,i.naturalHeight*k);return c.toDataURL('image/jpeg',.72)}catch(e){return''}finally{URL.revokeObjectURL(u)}}
