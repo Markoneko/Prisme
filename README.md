@@ -1,0 +1,60 @@
+# Prisme
+
+Une liseuse ePub pour progresser en anglais en lisant. Elle s'installe sur le téléphone depuis le navigateur, sans compte, sans abonnement et sans clé.
+
+## Fonctionnalités
+
+### Lire
+- [x] Importer un ePub depuis le téléphone (sans DRM)
+- [x] Recevoir un livre par le menu Partager d'Android *(à valider sur téléphone)*
+- [x] Signet spectral : un trait de 3 × 20 px descend la marge gauche, du violet au rouge
+- [x] Page actuelle / total, sommaire, reprise là où l'on s'est arrêté
+- [x] Menu discret « Aa » : taille, interligne, marges, police
+- [x] Mode clair et mode sombre, selon le téléphone
+
+### Comprendre
+- [x] Appui long sur un mot : traductions, nature, définition en anglais
+- [x] Prononciation américaine en API, syllabe accentuée mise en valeur
+- [x] Écoute du mot avec la voix américaine du téléphone
+- [x] Choix de la traduction qui convient à la phrase
+- [x] Traduction de la phrase entière
+
+### Retenir
+- [x] Mot ajouté aux cartes par défaut, avec sa phrase
+- [x] À l'ouverture, révision des mots en cours (répétition espacée)
+- [x] Export CSV, sauvegarde et restauration
+
+### Noter (en option)
+- [x] Citation avec livre, page et commentaire
+- [x] Envoi vers une note Obsidian, ou copie en Markdown
+
+### Hors ligne
+- [x] Appli, livres et mots déjà consultés disponibles sans réseau
+
+### Pistes
+- [ ] Expressions et *phrasal verbs* (sélection de plusieurs mots)
+- [ ] Recherche dans le livre
+- [ ] Mots déjà appris signalés dans le texte
+- [ ] Interface en anglais
+
+## Organisation
+
+| Fichier | Rôle |
+| --- | --- |
+| `js/stockage.js` | réglages, mots, notes, livres |
+| `js/epub.js` | lecture des ePub |
+| `js/dico.js` | dictionnaire, accent tonique, traduction, voix |
+| `js/app.js` | écrans, lecture, révision, notes |
+| `sw.js` | hors ligne et partage ; changer `VERSION` à chaque livraison |
+
+Pour l'essayer en local : `python3 -m http.server`, puis `http://localhost:8000`.
+
+## Données
+
+Livres, mots et notes restent sur le téléphone. Le mot consulté est envoyé à freedictionaryapi.com ; la phrase à traduire, à MyMemory, limité à environ 5 000 caractères gratuits par jour.
+
+Ne jamais déposer de livre sous droits dans ce dépôt.
+
+## Sources
+
+Définitions, traductions et prononciations : [Wiktionary](https://en.wiktionary.org), CC BY-SA 4.0, via [Free Dictionary API](https://freedictionaryapi.com). Phrases : [MyMemory](https://mymemory.translated.net). Décompression : [JSZip](https://stuk.github.io/jszip/) 3.10.1, licence MIT. Extrait d'exemple : *Alice's Adventures in Wonderland*, domaine public.

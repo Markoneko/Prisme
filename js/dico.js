@@ -1,0 +1,40 @@
+'use strict';
+/* Dictionnaire (Wiktionary, via freedictionaryapi.com), traduction de phrases (MyMemory), voix du téléphone */
+const NAT={verb:'verbe',noun:'nom',adjective:'adjectif',adverb:'adverbe',preposition:'préposition',conjunction:'conjonction',pronoun:'pronom',determiner:'déterminant',interjection:'interjection',phrase:'locution',particle:'particule','proper noun':'nom propre',numeral:'nombre',contraction:'contraction'};
+const VIEUX=/obsolete|archaic|rare|dated|dialectal/;
+const FORME=/\b(?:of|for) ["“]?([A-Za-z][A-Za-z'’-]*)["”]?\.?$/;
+async function json(u){const r=await fetch(u);if(!r.ok)throw new Error('http '+r.status);return r.json()}
+const entrees=async w=>((await json('https://freedictionaryapi.com/api/v1/entries/en/'+encodeURIComponent(w)+'?translations=true')).entries||[]).filter(e=>!e.language||e.language.code==='en');
+const plats=s=>[s,...(s.subsenses||[]).flatMap(plats)];
+const estForme=s=>(s.tags||[]).some(t=>/form.of/.test(t))&&FORME.test(s.definition||'');
+
+/* Prononciation : américaine d'abord, et on dit quand ce n'en est pas une */
+function phon(es){const P=es.flatMap(e=>e.pronunciations||[]).filter(p=>p.type==='ipa'&&p.text),t=p=>(p.tags||[]).join(' ');
+ const us=P.find(p=>/General American|\bUS\b|GenAm|North America/i.test(t(p)));if(us)return{us:us.text,reg:'US'};
+ const n=P.find(p=>!(p.tags||[]).length);if(n)return{us:n.text,reg:'anglais'};return P[0]?{us:P[0].text,reg:/Received|UK/.test(t(P[0]))?'UK':t(P[0])}:{us:'',reg:''}}
+/* Bornes de la syllabe accentuée dans l'API ; rien pour un mot d'une syllabe */
+const VOY='aeiouyæɑɒɔəɚɛɜɝɪʊʌɐɵɨʉ';
+function accent(ipa){const i=ipa.indexOf('ˈ');if(i<0||(ipa.match(new RegExp('['+VOY+'][ː\\u0303\\u032f'+VOY+']*','g'))||[]).length<2)return null;
+ const m=ipa.slice(i+1).match(new RegExp('^[^'+VOY+'.ˌ/\\]]*['+VOY+'][ː˞\\u0303\\u032f'+VOY+']*'));return m?[i,i+1+m[0].length]:null}
+
+function groupes(es){const G=[];for(const e of es){const S=(e.senses||[]).flatMap(plats).filter(s=>!estForme(s)&&!(s.tags||[]).some(t=>VIEUX.test(t)));if(!S.length)continue;
+ const fr=[];for(const s of S)for(const t of s.translations||[])if(t.language?.code==='fr'&&t.word&&!fr.includes(t.word))fr.push(t.word);
+ G.push({nature:NAT[e.partOfSpeech]||e.partOfSpeech||'',fr:fr.slice(0,6),def:S[0].definition||''})}
+ return G.sort((a,b)=>(b.fr.length>0)-(a.fr.length>0)).slice(0,3)}
+
+async function chercher(brut){let w=brut.replace(/’/g,"'").replace(/'s$/i,''),es=[];
+ try{es=await entrees(w.toLowerCase())}catch(e){if(e instanceof TypeError)throw e}
+ if(!es.length&&w!==w.toLowerCase())es=await entrees(w);if(!es.length)throw new Error('absent');
+ const mot=phon(es);let lemme=w.toLowerCase(),tous=es,lp=mot;
+ const f=es.flatMap(e=>e.senses||[]).find(estForme);
+ if(f){const l=f.definition.match(FORME)[1];if(l.toLowerCase()!==lemme)try{const b=await entrees(l);if(b.length){tous=[...b,...es];lemme=l;lp=phon(b)}}catch(e){}}
+ const G=groupes(tous);if(!G.length)throw new Error('absent');
+ if(!G.some(g=>g.fr.length))try{const t=await traduire(lemme);if(t&&t.toLowerCase()!==lemme.toLowerCase())G[0].fr=[t]}catch(e){}
+ const fr=G[0].fr.slice(0,3);return{lemme,...lp,mot:mot.us?mot:lp,groupes:G,fr,defaut:fr,nature:G[0].nature,def:G[0].def}}
+
+/* 500 octets au plus par demande : on découpe aux espaces */
+async function traduire(t){const taille=s=>new TextEncoder().encode(s).length,M=[''];for(const m of t.split(' ')){const s=(M.at(-1)+' '+m).trim();if(taille(s)>450)M.push(m);else M[M.length-1]=s}
+ const out=[];for(const m of M){const r=await json('https://api.mymemory.translated.net/get?langpair=en%7Cfr&q='+encodeURIComponent(m));if(r.quotaFinished||+r.responseStatus===429)throw new Error('quota');if(+r.responseStatus!==200)throw new Error('trad');
+  const d=document.createElement('textarea');d.innerHTML=r.responseData.translatedText;out.push(d.value)}return out.join(' ')}
+
+function say(w){const s=window.speechSynthesis;if(!s||!w)return toast('Pas de voix sur ce téléphone');s.cancel();const u=new SpeechSynthesisUtterance(w);u.lang='en-US';u.rate=.9;const v=s.getVoices().find(v=>/en[-_]US/i.test(v.lang));if(v)u.voice=v;s.speak(u)}

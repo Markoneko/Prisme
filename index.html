@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Prisme</title>
+<meta name="description" content="Prisme, une liseuse ePub pour progresser en anglais en lisant.">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#E8EEE9">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#090F26">
+<link rel="icon" href="icones/prisme.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icones/prisme-180.png"><link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Cormorant+SC:wght@600&family=Karla:wght@400;500&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&display=swap">
+<link rel="stylesheet" href="css/prisme.css">
+</head>
+<body>
+
+<section id="home" class="view on">
+<div class="wrap">
+ <div class="mark"><img src="icones/prisme-180.png" alt=""><h1>Prisme</h1></div>
+ <div class="veil"></div>
+ <div id="revBox" class="revq hide"><div><p class="cue">Mots en cours d’apprentissage</p><b id="dueN">0</b> <span class="smp">à revoir aujourd’hui</span></div><button class="pill solid" id="goRev">Réviser</button></div>
+ <div id="resBox"></div>
+ <h3 class="sec">Bibliothèque</h3>
+ <div id="books"></div>
+ <p id="err" class="hide"></p>
+ <div class="foot">
+  <label class="pill" style="display:inline-flex;align-items:center;min-height:44px;cursor:pointer">Importer un ePub<input id="file" type="file" accept=".epub,application/epub+zip" hidden></label>
+  <button class="lnk" id="goAll">Toutes les cartes</button>
+  <button class="lnk notes-only" id="goNotes">Notes</button>
+  <button class="lnk" id="goPrefs">Préférences</button>
+ </div>
+</div>
+</section>
+<div id="loading"><div><div class="glow"></div><div id="ldTxt">Ouverture…</div></div></div>
+
+<section id="rd" class="view">
+<div id="stage"><div id="flow"></div></div>
+<div id="mk"></div>
+<div id="pg"></div>
+<div id="top">
+ <button class="ic" id="back" aria-label="Bibliothèque"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+ <span class="t" id="bkT"></span>
+ <button class="ic" id="tocB" aria-label="Sommaire"><svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h9"/></svg></button>
+ <button class="ic notes-only" id="ntB" aria-label="Notes"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7"/></svg></button>
+ <button class="ic" id="setB" aria-label="Mise en page" style="font:500 17px var(--ti)">Aa</button>
+</div>
+</section>
+
+<section id="cards" class="view">
+<div class="wrap">
+ <div class="bar"><button class="ic" data-home aria-label="Retour"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2>Mots</h2><button class="lnk" id="later">Lire plutôt</button></div>
+ <div class="tabs"><button id="tRev" aria-pressed="true">Réviser</button><button id="tAll" aria-pressed="false">Toutes</button></div>
+ <div id="rev"></div>
+ <div id="all" class="hide">
+  <div class="foot" style="margin:0 0 12px"><button class="pill" id="csv">Exporter en CSV</button><button class="lnk" id="csvCp">Copier</button></div>
+  <div id="cList"></div>
+ </div>
+</div>
+</section>
+
+<section id="notes" class="view">
+<div class="wrap">
+ <div class="bar"><button class="ic" data-home aria-label="Retour"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2>Notes</h2><button class="lnk" id="mdAll">Exporter (.md)</button></div>
+ <div id="nList"></div>
+</div>
+</section>
+
+<div id="scrim"></div>
+
+<div class="sheet" id="wd" role="dialog" aria-label="Mot">
+ <div class="wh"><h2 id="wWord"></h2><button id="wSay" class="ic tts" aria-label="Écouter la prononciation américaine"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg></button><button class="ic" data-close aria-label="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+ <div class="pron" id="wPron"></div>
+ <p class="nat" id="wNat"></p>
+ <div id="wBody"></div>
+ <blockquote class="ctx" id="wCtx"></blockquote>
+ <div class="row"><button class="pill" id="wAdd">Ajouter aux mots</button><button class="lnk" id="wSent">Traduire la phrase</button><button class="lnk notes-only" id="wCite">Citer</button></div>
+ <div class="sentout hide" id="wSentOut"></div>
+ <div id="wNote" class="hide">
+  <label class="ck"><input type="checkbox" id="nPara"> Citer tout le paragraphe</label>
+  <textarea id="noteTxt" placeholder="Ton commentaire (facultatif)"></textarea>
+  <div class="row"><button class="pill solid" id="nSave">Enregistrer la note</button></div>
+  <div id="nDone" class="row hide"></div>
+ </div>
+</div>
+
+<div class="sheet" id="st" role="dialog" aria-label="Mise en page">
+ <div class="fld"><label for="sSize">Taille <output id="oSize"></output></label><input type="range" id="sSize" min="14" max="30" step="1"></div>
+ <div class="fld"><label for="sLh">Interligne <output id="oLh"></output></label><input type="range" id="sLh" min="1.2" max="2.2" step="0.05"></div>
+ <div class="fld"><label for="sMg">Marges <output id="oMg"></output></label><input type="range" id="sMg" min="10" max="64" step="2"></div>
+ <div class="seg"><button class="pill" data-font="rd" style="font-family:var(--rd)">Literata</button><button class="pill" data-font="sans">Karla</button></div>
+</div>
+
+<div class="sheet" id="pf" role="dialog" aria-label="Préférences">
+ <div class="wh"><h2 style="font-size:30px">Préférences</h2><button class="ic" data-close aria-label="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+ <label class="ck"><input type="checkbox" id="sAuto"> Ajouter chaque mot traduit à mes mots</label>
+ <label class="ck"><input type="checkbox" id="sNotes"> Prise de notes et citations</label>
+ <div class="fld"><span class="muted">Tes mots et tes notes restent sur ce téléphone. Pense à les sauvegarder de temps en temps.</span></div>
+ <div class="row"><button class="pill" id="bkSave">Sauvegarder</button><label class="lnk" style="cursor:pointer">Restaurer<input type="file" id="bkLoad" accept=".json,.csv" hidden></label></div>
+ <div class="notes-only">
+  <div class="fld"><label for="sVault">Coffre Obsidian</label><input type="text" id="sVault" placeholder="Nom du coffre (vide : le dernier ouvert)"></div>
+  <div class="fld"><label for="sPath">Note de destination</label><input type="text" id="sPath"><span class="muted">{titre} est remplacé par le titre du livre ; la citation s’ajoute à la fin.</span></div>
+ </div>
+</div>
+
+
+<div class="sheet" id="tc" role="dialog" aria-label="Sommaire">
+ <div class="toc" id="tocL"></div>
+</div>
+<div id="toast"></div>
+
+<script src="vendor/jszip.min.js"></script>
+<script src="js/stockage.js"></script>
+<script src="js/epub.js"></script>
+<script src="js/dico.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
