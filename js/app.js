@@ -120,30 +120,44 @@ function pronCarte(el,c){el.textContent='';ligneApi(el,c.us,c.reg);if(c.usm&&c.u
 async function completer(c){if(c.usm!=null||!c.word)return false;try{const v=await(/\s/.test(c.word)?chercherExpr(c.word):chercher(c.word));c.us=c.us||v.us;c.reg=c.reg||v.reg;c.usm=v.mot.us||'';c.regm=v.mot.reg||'';await Store.put('cards',c);return true}catch(e){return false}}
 
 function openWord(delai=0){const c=cur,P=c.passage;$('#wWord').textContent=P?'Passage':c.word;$('#wPron').textContent='';$('#wNat').textContent='';ctxMots($('#wCtx'),c);
- for(const x of['#wSentOut','#wNote','#nDone'])$(x).classList.add('hide');$('#wAdd').classList.toggle('hide',P);$('#wSent').classList.toggle('hide',P);$('#noteTxt').value='';$('#nPara').checked=false;
+ for(const x of['#wSentOut','#wNote','#nDone'])$(x).classList.add('hide');$('#wAdd').classList.toggle('hide',P);$('#wSent').classList.toggle('hide',P);$('#noteTxt').value='';$('#nPara').checked=false;$('#wPerso').value='';$('#wPerso').classList.add('hide');$('#wPlus').classList.toggle('hide',P);
  $('#wBody').innerHTML=`<div class="glow" style="margin:22px 0 10px"></div><p class="muted">${P?'Traduction du passage…':'Recherche…'}</p>`;setAdd();openSheet('wd');clearTimeout(tapT);tapT=setTimeout(()=>{if(c===cur)(P?passage:lookup)(c)},delai)}
 const errTrad=e=>navigator.onLine===false?'Tu es hors ligne : la traduction demande du réseau.':e.message==='quota'?'Quota gratuit du jour atteint : la traduction de phrases revient demain.':'La traduction n’a pas abouti.';
 async function passage(c){const body=$('#wBody');let t;try{t=await traduire(c.word)}catch(e){t=errTrad(e)}if(c!==cur)return;body.textContent='';body.append(para(t,'sens'))}
 async function lookup(c){const body=$('#wBody');
- try{const v=await(c.sel.length>1?chercherExpr(c.word):chercher(c.word));if(c!==cur)return;c.info=v;showInfo(body,v);if(S.auto&&!c.card&&!findCard(v)&&v.fr.length){c.auto=true;await addCard(c)}if(c===cur)setAdd();else if(c.auto&&c.card)await Store.del('cards',c.card.id)}
- catch(e){if(c!==cur)return;body.textContent='';body.append(para(navigator.onLine===false?'Tu es hors ligne et ce mot n’a pas encore été consulté.':'Introuvable dans le dictionnaire.'),liens(c.word))}}
+ try{const v=await(c.sel.length>1?chercherExpr(c.word,c.sent.text):chercher(c.word,c.sent.text));if(c!==cur)return;c.info=prete(v);showInfo(c);
+  if(S.auto&&!c.card&&!findCard(v)){c.auto=true;await addCard(c)}if(c!==cur){if(c.auto&&c.card)await Store.del('cards',c.card.id);return}setAdd();if(!v.sens[0].fr.length)phraseFr(c)}
+ catch(e){if(c!==cur)return;c.info=prete({lemme:c.word,us:'',reg:'',mot:{us:''},sens:[{nature:'',def:'',fr:[]}]});body.textContent='';body.append(para(navigator.onLine===false?'Tu es hors ligne et ce mot n’a pas encore été consulté.':'Introuvable dans le dictionnaire.'),liens(c.word));if(navigator.onLine!==false)phraseFr(c)}}
 function liens(w){const r=document.createElement('div');r.className='row';const enc=encodeURIComponent(w.toLowerCase());
  for(const[l,u]of[['WordReference','https://www.wordreference.com/enfr/'+enc],['Merriam-Webster','https://www.merriam-webster.com/dictionary/'+enc]]){const a=document.createElement('a');a.className='lnk';a.href=u;a.target='_blank';a.rel='noopener';a.textContent=l;r.append(a)}return r}
-function showInfo(body,v){body.textContent='';pron($('#wPron'),v.mot);$('#wNat').textContent=v.lemme.toLowerCase()!==cur.word.toLowerCase()?'de « '+v.lemme+' »':'';const c=cur;
- for(const g of v.groupes){const d=document.createElement('div');d.className='sensg';const n=document.createElement('small');n.textContent=g.nature;d.append(n);
-  if(g.fr.length){const t=document.createElement('div');t.className='trads';for(const w of g.fr){const b=document.createElement('button');b.textContent=w;b.setAttribute('aria-pressed',v.fr.includes(w));
-   b.onclick=async()=>{const on=c.choix??(c.choix=[]),k=on.indexOf(w);if(k>=0)on.splice(k,1);else on.push(w);v.fr=on.length?[...on]:v.defaut;v.nature=g.nature;v.def=g.def||v.def;body.querySelectorAll('.trads button').forEach(x=>x.setAttribute('aria-pressed',v.fr.includes(x.textContent)));
-    const k2=c.card||findCard(v);if(k2){k2.fr=v.fr.join(' · ');k2.nature=v.nature;k2.def=v.def;await Store.put('cards',k2)}};t.append(b)}d.append(t)}
-  if(g.def)d.append(para(g.def,'def'));body.append(d)}
- body.append(para(v.groupes.some(g=>g.fr.length)?'Touche la traduction qui convient. Une expression ? Touche aussi ses autres mots dans la phrase.':'Pas de traduction dans le dictionnaire pour ce mot.','src'))}
+/* Ce qui ira sur la carte : le sens choisi, ses traductions, le mot touché dans la phrase française, ou la tienne */
+function retenu(v){const s=v.sens[v.i],ph=v.phrase.map(k=>v.motsFr[k]).join(' '),libre=[ph,v.perso].filter(Boolean),base=v.puces?v.puces:libre.length?[]:s.fr.slice(0,3);v.fr=[...new Set([...base,...libre])];v.nature=s.nature;v.def=s.def}
+const prete=v=>{Object.assign(v,{i:0,puces:null,phrase:[],motsFr:[],perso:'',large:false});retenu(v);return v};
+async function choisir(c){const v=c.info;retenu(v);if(c===cur){showSens(c);showFr(c)}let k=c.card||findCard(v);if(!k&&S.auto&&v.fr.length){c.auto=true;await addCard(c);k=c.card}else if(k){Object.assign(k,{fr:v.fr.join(' · '),nature:v.nature,def:v.def});await Store.put('cards',k)}if(c===cur)setAdd()}
+function showInfo(c){const v=c.info;pron($('#wPron'),v.mot);$('#wNat').textContent=v.lemme.toLowerCase()!==c.word.toLowerCase()?'de « '+v.lemme+' »':'';showSens(c)}
+function showSens(c){const v=c.info,body=$('#wBody');body.textContent='';const N=v.large?v.sens.length:3;
+ v.sens.forEach((s,i)=>{if(i>=N&&i!==v.i)return;const d=document.createElement('div');d.className='sensg'+(i===v.i?' ok':'');const b=document.createElement('button');b.className='sdef';b.setAttribute('aria-pressed',i===v.i);const n=document.createElement('small');n.textContent=s.nature;b.append(n,' '+s.def);b.onclick=()=>{v.i=i;v.puces=null;choisir(c)};d.append(b);
+  if(s.fr.length){const t=document.createElement('div');t.className='trads';for(const w of s.fr){const x=document.createElement('button');x.textContent=w;x.setAttribute('aria-pressed',i===v.i&&v.fr.includes(w));
+   x.onclick=()=>{const P=i===v.i&&v.puces?v.puces:[];v.i=i;v.puces=P.includes(w)?P.filter(y=>y!==w):[...P,w];if(!v.puces.length)v.puces=null;choisir(c)};t.append(x)}d.append(t)}
+  body.append(d)});
+ if(v.sens.length>3||v.large){if(!v.large){const b=document.createElement('button');b.className='lnk plus';b.textContent=`Autres sens (${v.sens.length-3})`;b.onclick=()=>{v.large=true;showSens(c)};body.append(b)}else body.append(liens(v.lemme))}}
+/* La phrase traduite : chaque mot français se touche */
+async function phraseFr(c){const o=$('#wSentOut'),v=c.info;o.classList.remove('hide');o.textContent='Traduction de la phrase…';let t;
+ try{t=await traduire(c.sent.text)}catch(e){if(c===cur)o.textContent=errTrad(e);return}if(c!==cur)return;v.texteFr=t;v.motsFr=mots(t).map(m=>t.slice(m.s,m.e));
+ // une traduction du dictionnaire présente dans la phrase désigne le bon sens
+ if(!v.touche&&(c.auto||!findCard(v))){const pre=w=>norm(w).slice(0,Math.max(4,w.length-2));for(const[i,s]of v.sens.entries()){const k=v.motsFr.findIndex(m=>s.fr.some(f=>!/\s/.test(f)&&f.length>3&&Math.abs(f.length-m.length)<4&&norm(m).startsWith(pre(f))));if(k>=0){v.i=i;v.puces=[s.fr.find(f=>norm(v.motsFr[k]).startsWith(pre(f)))];return choisir(c)}}}
+ showFr(c)}
+function showFr(c){const v=c.info,o=$('#wSentOut');if(!v.texteFr)return;o.textContent='';let p=0;mots(v.texteFr).forEach((m,k)=>{const n=document.createElement(v.phrase.includes(k)?'b':'span');n.dataset.k=k;n.textContent=v.texteFr.slice(m.s,m.e);o.append(v.texteFr.slice(p,m.s),n);p=m.e});o.append(v.texteFr.slice(p),para('Touche ici le mot français qui correspond : il ira sur ta carte.','src'))}
+$('#wSentOut').onclick=e=>{const n=e.target.closest('[data-k]'),v=cur?.info;if(!n||!v)return;const k=+n.dataset.k;v.touche=true;v.phrase=v.phrase.includes(k)?v.phrase.filter(x=>x!==k):[...v.phrase,k].sort((a,b)=>a-b);v.puces=null;choisir(cur)};
+$('#wPlus').onclick=()=>{$('#wPerso').classList.toggle('hide');$('#wPerso').focus()};
+$('#wPerso').onchange=e=>{const v=cur?.info;if(!v)return;v.touche=true;v.perso=e.target.value.trim();v.puces=null;choisir(cur)};
 const norm=s=>String(s||'').toLowerCase().trim();
 function findCard(v){const k=norm(v?.lemme||cur.word);return Store.all('cards').find(c=>norm(c.lemme)===k)}
 function setAdd(){const b=$('#wAdd'),ex=cur&&(cur.card||(cur.info&&findCard(cur.info)));b.textContent=ex?'Dans mes mots ✓':'Ajouter aux mots';b.classList.toggle('solid',!ex)}
 async function addCard(o=cur){const v=o.info||{lemme:o.word,fr:[]};const c={id:uid(),word:o.word,lemme:v.lemme,us:v.us||'',reg:v.reg||'',usm:v.mot?.us||'',regm:v.mot?.reg||'',nature:v.nature||'',fr:v.fr.join(' · '),def:v.def||'',ctx:o.sent.text,marks:o.marks.map(m=>m.join('-')).join(','),book:o.book,page:o.page,created:Date.now(),due:Date.now(),ivl:0,ease:2.5,reps:0};o.card=c;await Store.put('cards',c)}
 $('#wAdd').onclick=async()=>{const ex=cur.card||findCard(cur.info);if(ex){await Store.del('cards',ex.id);cur.card=null;toast('Retiré de tes mots')}else{await addCard();toast('Ajouté à tes mots')}setAdd()};
 $('#wSay').onclick=()=>say(cur.info?.lemme&&cur.word.length<2?cur.info.lemme:cur.word);
-$('#wSent').onclick=async()=>{const o=$('#wSentOut'),c=cur;o.classList.remove('hide');o.textContent='Traduction…';
- try{const t=await traduire(c.sent.text);if(c===cur)o.textContent=t}catch(e){if(c===cur)o.textContent=errTrad(e)}};
+$('#wSent').onclick=()=>{if(cur?.info)phraseFr(cur)};
 
 /* ---------- mots appris, dorés dans le texte ----------
    Un seul passage sur le chapitre affiché, sans toucher au texte : le navigateur colore des plages. */
@@ -181,7 +195,7 @@ function renderCards(){$('#tAll').textContent=`Toutes (${Store.all('cards').leng
  const rv=$('#rev'),c=queue[0];
  if(!c){const next=Store.all('cards').filter(x=>x.due>Date.now()).sort((a,b)=>a.due-b.due)[0];rv.innerHTML=`<div class="empty">${Store.all('cards').length?'Tout est revu pour l’instant.'+(next?'<br>Prochain mot dans '+fmtIvl((next.due-Date.now())/D)+'.':''):'Aucun mot encore.<br>Un appui long sur un mot, en lisant.'}</div>`}
  else{rv.innerHTML=`<div class="card"><div class="meta">${queue.length} à revoir · ${esc(c.book)}, p. ${c.page}</div><div class="lem"><b>${esc(c.lemme)}</b><button class="ic tts" id="cSay" aria-label="Écouter la prononciation américaine"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg></button></div><div class="pron" id="cPron"></div><p class="ctxq" id="cCtx"></p>
-  ${shown?`<div class="ans"><div class="meta">${esc(c.nature)}</div><div class="frs">${esc(c.fr||'—')}</div>${c.sens?`<p class="sens">${esc(c.sens)}</p>`:''}${c.def?`<p class="def">${esc(c.def)}</p>`:''}${c.expr?`<p class="expr">${esc(c.expr)}</p>`:''}</div>
+  ${shown?`<div class="ans"><div class="meta">${esc(c.nature)}</div>${c.fr?`<div class="frs">${esc(c.fr)}</div>`:''}${c.sens?`<p class="sens">${esc(c.sens)}</p>`:''}${c.def?`<p class="def">${esc(c.def)}</p>`:''}${c.expr?`<p class="expr">${esc(c.expr)}</p>`:''}</div>
   <div class="grades">${['À revoir','Difficile','Bien','Facile'].map((l,g)=>`<button data-g="${g}">${l}<small>${fmtIvl(g===0?0:sched(c,g).ivl)}</small></button>`).join('')}</div>`:`<button class="pill solid" id="show" style="margin-top:auto;align-self:flex-start">Voir la traduction</button>`}</div>`;
   pronCarte($('#cPron'),c);completer(c).then(ok=>{if(ok&&queue[0]?.id===c.id&&$('#cPron'))pronCarte($('#cPron'),c)});ctxNode($('#cCtx'),c.ctx||'',c.marks?c.marks.split(',').map(m=>m.split('-').map(Number)):c.ws>=0?[[c.ws,c.we]]:[]);
   $('#show')?.addEventListener('click',()=>{shown=true;renderCards()});

@@ -19,7 +19,8 @@ Une liseuse ePub pour progresser en anglais en lisant. Elle s'installe sur le t�
 - [x] Prononciation américaine en API, syllabe accentuée mise en valeur
 - [x] Écoute du mot avec la voix américaine du téléphone
 - [x] Expressions et *phrasal verbs* : appui long puis glisser, ou toucher les autres mots dans la fiche
-- [x] Choix de la traduction qui convient à la phrase
+- [x] Sens séparés, classés selon la phrase lue
+- [x] Choix du sens, d'un mot dans la phrase traduite, ou de sa propre traduction
 - [x] Traduction de la phrase entière
 
 ### Retenir
