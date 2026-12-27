@@ -1,6 +1,6 @@
 /* Hors ligne : l'appli d'abord depuis le réseau, sinon depuis le cache ; mots déjà consultés gardés.
    Changer VERSION à chaque livraison. */
-const VERSION='prisme-v7',DICO='prisme-dico';
+const VERSION='prisme-v8',DICO='prisme-dico';
 const APPLI=['./','css/prisme.css','js/stockage.js','js/epub.js','js/dico.js','js/app.js','vendor/jszip.min.js','manifest.webmanifest','icones/photon-180.png','icones/prisme.svg','icones/cartes.svg'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(VERSION).then(c=>c.addAll(APPLI)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>/^prisme-v/.test(n)&&n!==VERSION).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));

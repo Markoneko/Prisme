@@ -119,3 +119,4 @@ input[type=range]{width:100%;accent-color:var(--laiton);height:32px}
 .plus{justify-self:start}.sentout{margin:0 0 14px;padding:0 0 0 14px;border-top:0;border-left:1px solid var(--filet);font:16px/1.7 var(--rd)}.sentout [data-k]{cursor:pointer;padding:4px 0}.sentout b{color:var(--laiton);font-weight:400;border-bottom:1px solid}.sentout .src{font-family:var(--ui);white-space:normal}
 #wPerso{margin-bottom:12px}
 #wBody{margin-bottom:16px}#wd .ctx{margin:8px 0 12px}
+.cmeta{display:flex;align-items:center;justify-content:space-between;gap:12px}.cmeta .lnk{flex:none;font-size:14px}

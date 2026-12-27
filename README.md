@@ -27,6 +27,7 @@ Une liseuse ePub pour progresser en anglais en lisant. Elle s'installe sur le t�
 - [x] Mot ajouté aux cartes par défaut, avec sa phrase
 - [x] Mots appris dorés dans le texte (réglable)
 - [x] À l'ouverture, révision des mots en cours (répétition espacée)
+- [x] Retirer un mot pendant la révision ou depuis la liste
 - [x] Export CSV, sauvegarde et restauration
 
 ### Noter (en option)
