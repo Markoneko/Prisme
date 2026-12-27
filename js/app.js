@@ -27,10 +27,19 @@ async function importBook(f){showErr('');ld(true,'Import…');
  catch(err){ld(false);view('home');showErr(err.message==='drm'?'Ce livre est protégé par DRM : il ne peut pas être ouvert ici.':'Ce fichier n’a pas pu être lu comme un ePub.')}}
 $('#file').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)importBook(f)});
 function ld(on,t){$('#loading').classList.toggle('on',on);if(t)$('#ldTxt').textContent=t}
-function view(id){$$('.view').forEach(v=>v.classList.toggle('on',v.id===id));closeSheets();if(id==='home')renderHome()}
+function view(id){$$('.view').forEach(v=>v.classList.toggle('on',v.id===id));closeSheets();if(id==='home')renderHome();veiller()}
 $$('[data-home]').forEach(b=>b.onclick=()=>view(R.id?'rd':'home'));
 $('#later').onclick=()=>view(R.id?'rd':'home');
 $('#goPrefs').onclick=()=>{syncSet();openSheet('pf')};
+
+/* ---------- écran allumé pendant la lecture et la révision ----------
+   Relâché après 10 min sans toucher l'écran, pour ne pas vider la batterie si on s'endort. */
+let verrou=null,verrouT,demande=false;
+const enLecture=()=>S.eveil&&document.visibilityState==='visible'&&($('#rd').classList.contains('on')||$('#cards').classList.contains('on'));
+function relacher(){clearTimeout(verrouT);const v=verrou;verrou=null;v?.release().catch(()=>{})}
+async function veiller(){if(!('wakeLock'in navigator))return;if(!enLecture())return relacher();clearTimeout(verrouT);verrouT=setTimeout(relacher,6e5);if(verrou||demande)return;
+ demande=true;try{const v=await navigator.wakeLock.request('screen');verrou=v;v.addEventListener('release',()=>{if(verrou===v)verrou=null});if(!enLecture())relacher()}catch(e){}demande=false}
+for(const ev of['pointerdown','keydown','visibilitychange'])document.addEventListener(ev,veiller);
 
 /* ---------- lecteur ---------- */
 const stage=$('#stage'),flow=$('#flow');
@@ -204,11 +213,12 @@ addEventListener('keydown',e=>{if(e.key==='Escape')closeSheets()});
 $('#tocB').onclick=()=>{const ch=[...R.chs].reverse().find(c=>c.page<=R.page);$('#tocL').innerHTML=R.chs.map((c,i)=>`<a data-i="${i}" class="${c===ch?'cur':''}">${esc(c.title)}<span>${c.page+1}</span></a>`).join('');openSheet('tc')};
 $('#tocL').addEventListener('click',e=>{const a=e.target.closest('[data-i]');if(!a)return;closeSheets();go(R.chs[+a.dataset.i].page)});
 function syncSet(){$('#sSize').value=S.size;$('#oSize').textContent=S.size+' px';$('#sLh').value=S.lh;$('#oLh').textContent=(+S.lh).toFixed(2);$('#sMg').value=S.margin;$('#oMg').textContent=S.margin+' px';
- $$('[data-font]').forEach(b=>b.classList.toggle('on',b.dataset.font===S.font));$('#sAuto').checked=S.auto;$('#sOr').checked=S.or;$('#sNotes').checked=S.notes;$('#sVault').value=S.vault;$('#sPath').value=S.path;document.body.classList.toggle('notes',!!S.notes)}
+ $$('[data-font]').forEach(b=>b.classList.toggle('on',b.dataset.font===S.font));$('#sAuto').checked=S.auto;$('#sOr').checked=S.or;$('#sEveil').checked=S.eveil;$('#sNotes').checked=S.notes;$('#sVault').value=S.vault;$('#sPath').value=S.path;document.body.classList.toggle('notes',!!S.notes)}
 $('#setB').onclick=()=>{syncSet();openSheet('st')};
 let reT;function setS(k,v){S[k]=v;LS.set('set',S);syncSet();if(['size','lh','margin','font'].includes(k)&&R.id){clearTimeout(reT);const fr=pos(R.id);reT=setTimeout(()=>layout(fr),120)}}
 $('#sSize').oninput=e=>setS('size',+e.target.value);$('#sLh').oninput=e=>setS('lh',+e.target.value);$('#sMg').oninput=e=>setS('margin',+e.target.value);
 $$('[data-font]').forEach(b=>b.onclick=()=>setS('font',b.dataset.font));
+$('#sEveil').onchange=e=>{setS('eveil',e.target.checked);veiller()};
 $('#sOr').onchange=e=>setS('or',e.target.checked);
 $('#sAuto').onchange=e=>setS('auto',e.target.checked);$('#sNotes').onchange=e=>{setS('notes',e.target.checked);renderHome()};
 $('#sVault').onchange=e=>setS('vault',e.target.value.trim());$('#sPath').onchange=e=>setS('path',e.target.value.trim()||'Lectures/{titre}');
