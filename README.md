@@ -32,6 +32,7 @@ Une liseuse ePub pour progresser en anglais en lisant. Elle s'installe sur le t�
 - [x] Export CSV, sauvegarde et restauration
 
 ### Noter (en option)
+- [x] Sélection à deux poignées, à travers paragraphes, puces et pages d'un chapitre
 - [x] Citation d'une phrase, d'un passage ou du paragraphe, avec livre, page et commentaire
 - [x] Carnet par livre et par chapitre, étiquettes `#mot`, recherche, commentaire modifiable
 - [x] Passages cités soulignés dans le texte, retour au passage depuis la note

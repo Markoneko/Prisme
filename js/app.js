@@ -27,7 +27,7 @@ async function importBook(f){showErr('');ld(true,'Import…');
  catch(err){ld(false);view('home');showErr(err.message==='drm'?'Ce livre est protégé par DRM : il ne peut pas être ouvert ici.':'Ce fichier n’a pas pu être lu comme un ePub.')}}
 $('#file').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)importBook(f)});
 function ld(on,t){$('#loading').classList.toggle('on',on);if(t)$('#ldTxt').textContent=t}
-function view(id){$$('.view').forEach(v=>v.classList.toggle('on',v.id===id));closeSheets();if(id==='home')renderHome();veiller()}
+function view(id){finSel();$$('.view').forEach(v=>v.classList.toggle('on',v.id===id));closeSheets();if(id==='home')renderHome();veiller()}
 $$('[data-home]').forEach(b=>b.onclick=()=>{if($('#notes').classList.contains('on')&&NV.liste&&NV.livre!=null){NV.livre=null;return renderNotes()}view(R.id?'rd':'home')});
 $('#later').onclick=()=>view(R.id?'rd':'home');
 $('#goPrefs').onclick=()=>{syncSet();openSheet('pf')};
@@ -62,12 +62,13 @@ function go(p,instant){if(!R.id)return;p=Math.max(0,Math.min(R.total-1,p));R.pag
  // Un seul chapitre affiché à la fois : c'est ce qui rend le tournage rapide sur un long livre
  const ch=R.chs.findLast(c=>c.page<=p)||R.chs[0];if(ch!==R.ch){R.ch?.el.classList.remove('vu');ch.el.classList.add('vu');R.ch=ch;instant=true;setTimeout(dorer)}
  flow.style.transition=instant?'none':'';flow.style.transform=`translateX(${-(p-ch.page)*R.step}px)`;
- $('#pg').textContent=`${p+1} / ${R.total}`;if(R.retour!=null&&R.tours++>8)finRetour();const f=R.total>1?p/(R.total-1):1;LS.set('pos.'+R.id,f);marker(f);clearHl()}
+ $('#pg').textContent=`${p+1} / ${R.total}`;if(R.retour!=null&&R.tours++>8)finRetour();const f=R.total>1?p/(R.total-1):1;LS.set('pos.'+R.id,f);marker(f);clearHl();if(SEL){if(SEL.ch&&SEL.ch!==ch)finSel();else{SEL.ch=ch;placer();setTimeout(placer,130)}}}
 function marker(f){const top=stage.offsetTop,h=stage.clientHeight-20,hue=270*(1-f),m=$('#mk');m.style.top=(top+f*h)+'px';m.style.background=`hsl(${hue.toFixed(0)} ${hue>45&&hue<190?'75%':'85%'} ${hue>45&&hue<170?'46%':'58%'})`}
 function toggleTop(on){$('#top').classList.toggle('on',on)}
 $('#back').onclick=()=>{R.id=null;view('home')};
 /* ---------- liens du livre : un appel de note s'ouvre en fiche, le reste emmène à la page, avec retour ---------- */
-function lienA(x,y){for(const[a,b]of[[0,0],[0,-10],[0,10],[-10,0],[10,0],[-9,-9],[9,-9],[-9,9],[9,9]]){const l=document.elementFromPoint(x+a,y+b)?.closest?.('#flow [data-to],#flow [data-web],#flow [data-libre]');if(l)return l}}
+/* Lien le plus proche du doigt : large tolérance pour un petit appel de note, faible pour un lien de texte */
+function lienA(x,y){let m=null,d0=1e9;for(const l of R.ch?.el.querySelectorAll('[data-to],[data-web],[data-libre]')||[])for(const b of l.getClientRects()){if(b.right<0||b.left>innerWidth)continue;const d=Math.hypot(Math.max(b.left-x,0,x-b.right),Math.max(b.top-y,0,y-b.bottom));if(d<=(l.dataset.n?26:6)&&d<d0){d0=d;m=l}}return m}
 const suit=(a,b)=>!!(a.compareDocumentPosition(b)&Node.DOCUMENT_POSITION_FOLLOWING);
 function cibleDe(l){const to=l.dataset.to,d=R.ids.get(to);if(d)return d;const k=to.indexOf('#');if(k>=0){const a=to.slice(k).toLowerCase(),c=[...R.ids].filter(([i])=>i.toLowerCase().endsWith(a)).map(x=>x[1]);if(c.length)return c.find(e=>suit(l,e))||c[0]}return R.ids.get(k<0?to:to.slice(0,k))}
 const texte=e=>[...e.childNodes].map(n=>n.nodeType===3?n.data:n.dataset?.n||texte(n)).join('');
@@ -84,22 +85,24 @@ function noteNumero(l,x,zone){const N=x.replace(/\D/g,'');if(!N)return null;cons
 function fiche2(L,t){const o=$('#nbTxt');o.textContent='';for(const e of L){const c=document.createElement('div');c.append(...e.cloneNode(true).childNodes);o.append(c)}$('#nbGo').onclick=()=>{closeSheets();saut(t)};openSheet('nb')}
 function suivre(l){if(l.dataset.web){window.open(l.dataset.web,'_blank','noopener');return}
  const x=l.dataset.n||'';let t=l.dataset.to?cibleDe(l):null;const appel=l.dataset.ref||x||l.closest('sup')||l.querySelector('sup');
- if(appel&&x&&(!t||t.matches('.ch')))t=noteNumero(l,x,t)||t;
+ if(appel&&x&&(!t||t.matches('.ch')||t.contains(l)||l.contains(t)||t.closest('p,li,td')?.contains(l)))t=noteNumero(l,x,t)||t;
  if(!t)return toast(x?'Note '+x+' introuvable dans ce livre':'Ce lien ne mène nulle part dans le livre');
  if(appel&&suit(l,t)){const L=blocNote(t);if(L.length&&L.reduce((n,e)=>n+e.textContent.length,0)<2500&&L.some(e=>e.textContent.trim()))return fiche2(L,t)}
  saut(t)}
 $('#nbTxt').onclick=e=>{const l=e.target.closest('[data-web]');if(l)window.open(l.dataset.web,'_blank','noopener')};
 /* Page d'un élément ou d'une plage : on affiche son chapitre, puis on mesure */
 function pageDe(o){const el=o.startContainer||o,ch=R.chs.find(c=>c.el.contains(el));if(!ch)return null;go(ch.page,true);const b=o.getClientRects()[0]||o.getBoundingClientRect();return ch.page+Math.max(0,Math.floor((b.left-flow.getBoundingClientRect().left+4)/R.step))}
-function saut(o){const de=R.page,p=pageDe(o);if(p==null)return;go(p,true);if(p!==de){R.retour=de;R.tours=0;$('#ret').textContent='↩ p. '+(de+1);$('#ret').classList.remove('hide')}}
+function saut(o){const de=R.page,p=pageDe(o);if(p==null)return;go(p,true);eclair(o);if(p!==de){R.retour=de;R.tours=0;$('#ret').textContent='↩ p. '+(de+1);$('#ret').classList.remove('hide')}}
+/* Montre où l'on arrive, même si c'est sur la page déjà ouverte */
+function eclair(o){const r=o.startContainer?o:document.createRange();if(r!==o)r.selectNodeContents(o.textContent.trim()?o:o.closest('p,li,td')||o.nextElementSibling||o);hl('pick',[r],2);setTimeout(()=>{if(!prise&&!SEL&&!cur)clearHl()},1300)}
 function finRetour(){R.retour=null;$('#ret').classList.add('hide')}
 $('#ret').onclick=()=>{const p=R.retour;finRetour();go(p,true)};
 let pd=null,lpT;
-stage.addEventListener('pointerdown',e=>{if($('#top').classList.contains('on')){toggleTop(false);pd=null;return}pd={x:e.clientX,y:e.clientY,long:false};clearTimeout(lpT);lpT=setTimeout(()=>{if(pd){pd.long=true;pickAt(pd.x,pd.y)}},420)});
-stage.addEventListener('pointermove',e=>{if(!pd)return;if(pd.long)etendre(e.clientX,e.clientY);else if(Math.hypot(e.clientX-pd.x,e.clientY-pd.y)>10)clearTimeout(lpT)});
+stage.addEventListener('pointerdown',e=>{if($('#top').classList.contains('on')){toggleTop(false);pd=null;return}pd={x:e.clientX,y:e.clientY,long:false,lien:SEL?null:lienA(e.clientX,e.clientY)};clearTimeout(lpT);lpT=setTimeout(()=>{if(pd&&!pd.lien?.dataset.n)pd.long=pickAt(pd.x,pd.y)},420)});
+stage.addEventListener('pointermove',e=>{if(!pd)return;if(pd.long)etendre(e.clientX,e.clientY);else if(Math.hypot(e.clientX-pd.x,e.clientY-pd.y)>14)clearTimeout(lpT)});
 stage.addEventListener('pointerup',e=>{clearTimeout(lpT);if(!pd)return;const d=pd;pd=null;if(d.long)return lacher();const dx=e.clientX-d.x,dy=e.clientY-d.y;
- if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy))return go(R.page+(dx<0?1:-1));if(Math.hypot(dx,dy)>10)return;
- const l=lienA(e.clientX,e.clientY);if(l)return suivre(l);const W=stage.clientWidth;if(e.clientX<W*.3)go(R.page-1);else if(e.clientX>W*.7)go(R.page+1);else toggleTop(true)});
+ if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy))return go(R.page+(dx<0?1:-1));if(Math.hypot(dx,dy)>28)return;
+ if(d.lien)return suivre(d.lien);const W=stage.clientWidth;if(SEL&&e.clientX>W*.3&&e.clientX<W*.7)return finSel();if(e.clientX<W*.3)go(R.page-1);else if(e.clientX>W*.7)go(R.page+1);else toggleTop(true)});
 stage.addEventListener('pointercancel',()=>{clearTimeout(lpT);pd=null;prise=null;clearHl()});
 stage.addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('keydown',e=>{if(!$('#rd').classList.contains('on')||document.querySelector('.sheet.on'))return;if(e.key==='ArrowRight'||e.key===' ')go(R.page+1);if(e.key==='ArrowLeft')go(R.page-1)});
@@ -112,30 +115,56 @@ const mots=t=>[...t.matchAll(MOTS)].map(m=>({s:m.index,e:m.index+m[0].length}));
 const hl=(n,rs,pr=0)=>{if(!window.Highlight||!CSS.highlights)return;const h=new Highlight(...rs);h.priority=pr;CSS.highlights.set(n,h)};
 function clearHl(){CSS.highlights?.delete('pick')}
 let cur=null,prise=null;
-const blocDe=n=>n.parentElement.closest('p,li,blockquote,h2,h3,td,pre,div,section')||n.parentElement;
-const decal=(blk,node)=>{const w=document.createTreeWalker(blk,NodeFilter.SHOW_TEXT);let o=0,n;while((n=w.nextNode())&&n!==node)o+=n.data.length;return o};
-function plage(blk,a,b){const w=document.createTreeWalker(blk,NodeFilter.SHOW_TEXT),r=document.createRange();let o=0,n,ok=false;while(n=w.nextNode()){const f=o+n.data.length;if(!ok&&a<f){r.setStart(n,a-o);ok=true}if(b<=f){r.setEnd(n,b-o);break}o=f}return r}
-/* Appui long : on attrape un mot. Doigt toujours posé, on glisse pour prendre une expression ou une phrase. On lève : la fiche s'ouvre. */
-function pickAt(x,y){prise=null;const c=caretAt(x,y);if(!c||c.node.nodeType!==3||!flow.contains(c.node))return;const blk=blocDe(c.node),all=blk.textContent,M=mots(all),o=decal(blk,c.node)+c.off,i=M.findIndex(m=>m.s<=o&&o<=m.e);if(i<0)return;
- const rs=[...plage(blk,M[i].s,M[i].e).getClientRects()];if(!rs.some(b=>x>=b.left-10&&x<=b.right+10&&y>=b.top-10&&y<=b.bottom+10))return;
- prise={blk,all,M,i,a:i,b:i};surligner();navigator.vibrate?.(10)}
-function surligner(){const p=prise;hl('pick',[plage(p.blk,p.M[p.a].s,p.M[p.b].e)],2)}
-function etendre(x,y){const p=prise,c=caretAt(x,y);if(!p||!c||c.node.nodeType!==3||!flow.contains(c.node))return;let k;
- if(p.blk.contains(c.node)){const o=decal(p.blk,c.node)+c.off;k=p.M.findIndex(m=>o<=m.e);if(k<0)k=p.M.length-1}else k=p.blk.compareDocumentPosition(c.node)&Node.DOCUMENT_POSITION_FOLLOWING?p.M.length-1:0;
- const a=Math.min(p.i,k),b=Math.max(p.i,k);if(a!==p.a||b!==p.b){p.a=a;p.b=b;surligner()}}
-function lacher(){const p=prise;prise=null;if(!p)return;const A=p.M[p.a].s,B=p.M[p.b].e;let d=0,f=p.all.length,m;
- // de la phrase du premier mot à celle du dernier
- const re=/[^.!?…]+(?:[.!?…]+["”’)\]]*|$)\s*/g;let deb=false;while((m=re.exec(p.all))){const fin=m.index+m[0].length;if(!deb&&A<fin){d=m.index;deb=true}if(B<=fin){f=fin;break}}
- const brut=p.all.slice(d,f),lead=brut.length-brut.trimStart().length,text=brut.trim().replace(/\s/g,' '),W=mots(text),sel=W.flatMap((w,i)=>w.s+d+lead>=A&&w.e+d+lead<=B?[i]:[]);if(!sel.length)return;
- cur=fiche({sent:{text},W,sel,para:p.all.replace(/\s+/g,' ').trim(),book:R.title,author:R.author,page:R.page+1,chap:R.ch?.title||''});openWord()}
+/* Texte du chapitre d'un seul tenant : un saut de ligne entre deux blocs (paragraphe, puce, titre…), et de quoi revenir aux nœuds */
+const cartes=new WeakMap(),BLOCS='p,li,blockquote,h2,h3,td,th,pre,div,section';
+function carte(ch){let k=cartes.get(ch);if(k)return k;const w=document.createTreeWalker(ch,NodeFilter.SHOW_TEXT|NodeFilter.SHOW_ELEMENT),N=[],L=[],LI=new Set();let t='',av=null,n,br=false;
+ while(n=w.nextNode()){if(n.nodeType===1){if(n.localName==='br')br=true;continue}const b=n.parentElement.closest(BLOCS);if(!n.data.trim()&&b!==av)continue;if(b!==av||br){if(t)t+='\n';const li=n.parentElement.closest('li');L.push({s:t.length,li:!!li&&!LI.has(li)});if(li)LI.add(li);av=b;br=false}
+  N.push({n,s:t.length});t+=n.data.replace(/\s/g,' ')}
+ k={t,N,L,M:mots(t)};cartes.set(ch,k);return k}
+function plage(ch,a,b){const{N}=carte(ch),r=document.createRange(),q=p=>{let l=0,h=N.length-1;while(l<h){const m=(l+h+1)>>1;if(N[m].s<=p)l=m;else h=m-1}return N[l]},x=q(a),y=q(Math.max(a,b-1));r.setStart(x.n,Math.min(a-x.s,x.n.length));r.setEnd(y.n,Math.min(b-y.s,y.n.length));return r}
+function motA(x,y,strict){const c=caretAt(x,y);if(!c||c.node.nodeType!==3||!R.ch?.el.contains(c.node))return-1;const k=carte(R.ch.el),e=k.N.find(o=>o.n===c.node);if(!e)return-1;const p=e.s+c.off;
+ if(!strict){const i=k.M.findIndex(m=>p<=m.e);return i<0?k.M.length-1:i}
+ const i=k.M.findIndex(m=>m.s<=p&&p<=m.e);return i>=0&&[...plage(R.ch.el,k.M[i].s,k.M[i].e).getClientRects()].some(b=>x>=b.left-10&&x<=b.right+10&&y>=b.top-10&&y<=b.bottom+10)?i:-1}
+/* Appui long : on attrape un mot. Doigt toujours posé, on glisse. On lève : la fiche s'ouvre, ou les poignées si c'est long. */
+function pickAt(x,y){prise=null;const i=motA(x,y,true);if(i<0)return false;finSel();prise={i,a:i,b:i};surligner(prise);navigator.vibrate?.(10);return true}
+const surligner=p=>{const{M}=carte(R.ch.el);hl('pick',[plage(R.ch.el,M[p.a].s,M[p.b].e)],2)};
+function etendre(x,y){const p=prise;if(!p)return;const k=motA(x,y);if(k<0)return;const a=Math.min(p.i,k),b=Math.max(p.i,k);if(a!==p.a||b!==p.b){p.a=a;p.b=b;surligner(p)}}
+function lacher(){const p=prise;prise=null;if(!p)return;const k=carte(R.ch.el),deux=k.t.slice(k.M[p.a].s,k.M[p.b].e).includes('\n');if(p.b-p.a>=LONG||deux)return debutSel(p.a,p.b);ficheMots(p.a,p.b)}
+const infos=()=>({book:R.title,author:R.author,page:R.page+1,chap:R.ch?.title||'',ci:R.chs.indexOf(R.ch)});
+/* Bornes, dans le chapitre, du bloc puis de la phrase qui contiennent la sélection */
+function phraseDe(a,b){const{t,M}=carte(R.ch.el),A0=M[a].s,B0=M[b].e,o=t.lastIndexOf('\n',A0-1)+1;let z=t.indexOf('\n',B0);if(z<0)z=t.length;const all=t.slice(o,z),A=A0-o,B=B0-o;let d=0,f=all.length,m,deb=false;const re=/[^.!?…]+(?:[.!?…]+["”’)\]]*|$)\s*/g;
+ while((m=re.exec(all))){const fin=m.index+m[0].length;if(!deb&&A<fin){d=m.index;deb=true}if(B<=fin){f=fin;break}}const brut=all.slice(d,f),lead=brut.length-brut.trimStart().length;return{all,s:o+d+lead,text:brut.trim(),A:A-d-lead,B:B-d-lead}}
+function ficheMots(a,b){const p=phraseDe(a,b),W=mots(p.text),sel=W.flatMap((w,i)=>w.s>=p.A&&w.e<=p.B?[i]:[]);if(!sel.length)return;
+ cur=fiche({sent:{text:p.text},s0:p.s,W,sel,para:p.all.replace(/\s+/g,' ').trim(),...infos()});openWord()}
+
+/* ---------- sélection longue : deux poignées, à travers paragraphes, puces, titres et pages d'un chapitre ---------- */
+let SEL=null;
+function debutSel(a,b){SEL={a,b,ch:R.ch};toggleTop(false);$('#selbar').classList.remove('hide');placer()}
+function finSel(){if(!SEL)return;SEL=null;for(const x of['#hA','#hB','#selbar'])$(x).classList.add('hide');clearHl()}
+function placer(){if(!SEL||!R.ch)return;surligner(SEL);const{M}=carte(R.ch.el),W=stage.clientWidth,dy=stage.getBoundingClientRect().top;
+ for(const[h,i,fin]of[['#hA',SEL.a,false],['#hB',SEL.b,true]]){const L=plage(R.ch.el,M[i].s,M[i].e).getClientRects(),b=fin?L[L.length-1]:L[0],x=b?(fin?b.right:b.left):-1,vu=x>=-2&&x<=W+2;$(h).classList.toggle('hide',!vu);if(vu){$(h).style.left=x-24+'px';$(h).style.top=b.bottom-4+'px'}}}
+/* Citation : les puces gardent leur tiret, la ponctuation finale suit */
+function citation(a,b){const{t,M,L}=carte(R.ch.el),s=M[a].s;let e=M[b].e;e+=t.slice(e).match(/^[.!?…;:]*["”’»)\]]*/)[0].length;let o='',p=s;for(const l of L){if(l.s>=e)break;if(l.s+3<s){continue}const d=Math.max(l.s,s);o+=t.slice(p,d)+(l.li?'- ':'');p=d}return(o+t.slice(p,e)).replace(/ +/g,' ').replace(/ *\n */g,'\n').trim()}
+function ficheSel(note){const{a,b}=SEL,q=citation(a,b),W=mots(q),p=phraseDe(a,a);cur=fiche({sent:{text:q},W,sel:W.map((_,i)=>i),force:true,quote:q,note,para:p.all.replace(/\s+/g,' ').trim(),...infos()});finSel();openWord()}
+$('#sNote').onclick=()=>ficheSel(true);$('#sTrad').onclick=()=>ficheSel(false);$('#sCop').onclick=()=>{copy(citation(SEL.a,SEL.b));finSel()};$('#sFin').onclick=finSel;
+for(const[h,bout]of[['#hA','a'],['#hB','b']]){const el=$(h);let tT=null,at=null,b=bout;
+ const bouge=()=>{const k=motA(at[0],at[1]-34);if(k>=0&&SEL){SEL[b]=k;if(SEL.a>SEL.b){[SEL.a,SEL.b]=[SEL.b,SEL.a];b=b==='a'?'b':'a'}surligner(SEL)}};
+ const stop=()=>{clearInterval(tT);tT=null};
+ el.onpointerdown=e=>{e.preventDefault();el.setPointerCapture(e.pointerId);b=bout;at=[e.clientX,e.clientY];el.classList.add('pris');$('#selbar').classList.add('loin')};
+ el.onpointermove=e=>{if(!at)return;at=[e.clientX,e.clientY];bouge();el.style.left=at[0]-24+'px';el.style.top=at[1]-24+'px';
+  // au bord de l'écran, on attend un instant et la page tourne, sans quitter le chapitre
+  const W=stage.clientWidth,H=stage.clientHeight,d=at[0]>W-22||at[1]>H-6?1:at[0]<22||at[1]<30?-1:0;if(!d)stop();else if(!tT)tT=setInterval(()=>{const p=R.page+d,c=R.chs.findLast(c=>c.page<=p);if(c===R.ch&&p<R.total){go(p,true);bouge()}else stop()},800)};
+ el.onpointerup=el.onpointercancel=()=>{stop();at=null;el.classList.remove('pris');$('#selbar').classList.remove('loin');placer()}}
+$('#wAjus').onclick=()=>{const c=cur,{t,M}=carte(R.ch.el);if(c?.s0==null)return;const s=c.s0,e=s+c.sent.text.length;let a=M.findIndex(m=>m.e>s),b=M.findLastIndex(m=>m.s<e);closeSheets();if(a>=0&&b>=a)debutSel(a,b)};
+
 const LONG=6; // au-delà, c'est un passage à traduire et citer, pas une carte
 function fiche(c){const marks=[];for(const i of c.sel){const l=marks.at(-1);if(l&&c.sel.includes(i-1))l[1]=c.W[i].e;else marks.push([c.W[i].s,c.W[i].e])}
- return{...c,marks,passage:c.sel.length>LONG,word:marks.map(([a,b])=>c.sent.text.slice(a,b)).join(' ').replace(/\s+/g,' '),info:null,card:null,auto:false,choix:null}}
+ return{...c,marks,passage:!!c.force||c.sel.length>LONG,word:marks.map(([a,b])=>c.sent.text.slice(a,b)).join(' ').replace(/\s+/g,' '),info:null,card:null,auto:false,choix:null}}
 /* Dans la fiche, toucher un autre mot de la phrase l'ajoute (« fill » … « out », même séparés) */
 let tapT;async function toucher(i){const c=cur;let sel;if(c.passage)sel=[i];else if(c.sel.includes(i)){sel=c.sel.filter(k=>k!==i);if(!sel.length)return}else sel=[...c.sel,i].sort((a,b)=>a-b);
- cur=fiche({...c,sel});if(c.auto&&c.card)await Store.del('cards',c.card.id);openWord(350)}
+ cur=fiche({...c,sel,force:false,quote:null,note:false});if(c.auto&&c.card)await Store.del('cards',c.card.id);openWord(350)}
 function ctxNode(el,text,marks){el.textContent='';let o=0;for(const[a,b]of marks||[]){if(a<o||b<=a||b>text.length)continue;const n=document.createElement('b');n.textContent=text.slice(a,b);el.append(text.slice(o,a),n);o=b}el.append(text.slice(o))}
-function ctxMots(el,c){el.textContent='';let o=0;c.W.forEach((w,i)=>{const n=document.createElement(c.sel.includes(i)?'b':'span');n.dataset.w=i;n.textContent=c.sent.text.slice(w.s,w.e);el.append(c.sent.text.slice(o,w.s),n);o=w.e});el.append(c.sent.text.slice(o))}
+function ctxMots(el,c){el.textContent='';let o=0;c.W.forEach((w,i)=>{const n=document.createElement(!c.quote&&c.sel.includes(i)?'b':'span');n.dataset.w=i;n.textContent=c.sent.text.slice(w.s,w.e);el.append(c.sent.text.slice(o,w.s),n);o=w.e});el.append(c.sent.text.slice(o))}
 $('#wCtx').onclick=e=>{const n=e.target.closest('[data-w]');if(n&&cur)toucher(+n.dataset.w)};
 function para(t,cls){const p=document.createElement('p');p.textContent=t;if(cls)p.className=cls;return p}
 function ligneApi(el,us,reg,mot){if(!us)return;const L=document.createElement('div');L.className='lapi';if(mot){const m=document.createElement('i');m.textContent=mot;L.append(m)}
@@ -147,9 +176,9 @@ function pronCarte(el,c){el.textContent='';ligneApi(el,c.us,c.reg);if(c.usm&&c.u
 /* Cartes créées avant la v4 : on va chercher la prononciation qui manque */
 async function completer(c){if(c.usm!=null||!c.word)return false;try{const v=await(/\s/.test(c.word)?chercherExpr(c.word):chercher(c.word));c.us=c.us||v.us;c.reg=c.reg||v.reg;c.usm=v.mot.us||'';c.regm=v.mot.reg||'';if(!Store.all('cards').some(x=>x.id===c.id))return false;await Store.put('cards',c);return true}catch(e){return false}}
 
-function openWord(delai=0){const c=cur,P=c.passage;$('#wWord').textContent=P?'Passage':c.word;$('#wPron').textContent='';$('#wNat').textContent='';ctxMots($('#wCtx'),c);
- for(const x of['#wSentOut','#wNote','#nDone'])$(x).classList.add('hide');$('#wAdd').classList.toggle('hide',P);$('#wSent').classList.toggle('hide',P);$('#noteTxt').value='';$('#nPara').checked=false;$('#wPerso').value='';$('#wPerso').classList.add('hide');$('#wPlus').classList.toggle('hide',P);
- $('#wBody').innerHTML=`<div class="glow" style="margin:22px 0 10px"></div><p class="muted">${P?'Traduction du passage…':'Recherche…'}</p>`;setAdd();openSheet('wd');clearTimeout(tapT);tapT=setTimeout(()=>{if(c===cur)(P?passage:lookup)(c)},delai)}
+function openWord(delai=0){const c=cur,P=c.passage;$('#wWord').textContent=c.note?'Noter':P?'Passage':c.word;$('#nParaL').classList.toggle('hide',!!c.quote);$('#wBody').classList.toggle('hide',!!c.note);$('#wCite').classList.toggle('hide',!!c.note);$('#wPron').textContent='';$('#wNat').textContent='';ctxMots($('#wCtx'),c);
+ for(const x of['#wSentOut','#wNote','#nDone'])$(x).classList.add('hide');$('#wAdd').classList.toggle('hide',P);$('#wAjus').classList.toggle('hide',c.s0==null);$('#wSent').classList.toggle('hide',P);$('#noteTxt').value='';$('#nPara').checked=false;$('#wPerso').value='';$('#wPerso').classList.add('hide');$('#wPlus').classList.toggle('hide',P);
+ $('#wBody').innerHTML=`<div class="glow" style="margin:22px 0 10px"></div><p class="muted">${P?'Traduction du passage…':'Recherche…'}</p>`;setAdd();openSheet('wd');clearTimeout(tapT);if(c.note){$('#wBody').textContent='';if(S.notes){$('#wNote').classList.remove('hide');pucesTags($('#wTags'),$('#noteTxt'))}return}tapT=setTimeout(()=>{if(c===cur)(P?passage:lookup)(c)},delai)}
 const errTrad=e=>navigator.onLine===false?'Tu es hors ligne : la traduction demande du réseau.':e.message==='quota'?'Quota gratuit du jour atteint : la traduction de phrases revient demain.':'La traduction n’a pas abouti.';
 async function passage(c){const body=$('#wBody');let t;try{t=await traduire(c.word)}catch(e){t=errTrad(e)}if(c!==cur)return;body.textContent='';body.append(para(t,'sens'))}
 async function lookup(c){const body=$('#wBody');
@@ -203,7 +232,7 @@ function dorer(){souligner();if(!window.Highlight||!CSS.highlights)return;if(!S.
 /* ---------- notes ---------- */
 $('#wCite').onclick=()=>{$('#wNote').classList.toggle('hide');pucesTags($('#wTags'),$('#noteTxt'));$('#noteTxt').focus()};
 async function copy(t){try{await navigator.clipboard.writeText(t);toast('Copié')}catch(e){toast('Copie refusée par le navigateur')}}
-$('#nSave').onclick=async()=>{const n={id:uid(),quote:$('#nPara').checked?cur.para:cur.passage?cur.sent.text.slice(cur.marks[0][0],cur.marks.at(-1)[1])+(cur.sent.text.slice(cur.marks.at(-1)[1]).match(/^[.!?…]+["”’)\]]*/)?.[0]||''):cur.sent.text,comment:$('#noteTxt').value.trim(),book:cur.book,author:cur.author,page:cur.page,chap:cur.chap,word:cur.word,bid:R.id,ci:R.chs.indexOf(R.ch),created:Date.now()};
+$('#nSave').onclick=async()=>{const n={id:uid(),quote:cur.quote?cur.quote:$('#nPara').checked?cur.para:cur.passage?cur.sent.text.slice(cur.marks[0][0],cur.marks.at(-1)[1])+(cur.sent.text.slice(cur.marks.at(-1)[1]).match(/^[.!?…]+["”’)\]]*/)?.[0]||''):cur.sent.text,comment:$('#noteTxt').value.trim(),book:cur.book,author:cur.author,page:cur.page,chap:cur.chap,word:cur.word,bid:R.id,ci:cur.ci,created:Date.now()};
  await Store.put('notes',n);$('#noteTxt').value='';const d=$('#nDone');d.textContent='';d.classList.remove('hide');noteActs(n,d);souligner();toast('Note enregistrée')};
 
 /* ---------- révision ---------- */

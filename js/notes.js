@@ -23,7 +23,7 @@ function ficheMd(ns){ns=[...ns].sort(ordre);const b=ns[0],y=s=>JSON.stringify(St
 const csvNotes=ns=>'\ufeff'+['livre;auteur;chapitre;page;citation;commentaire;étiquettes;date',...ns.map(n=>[n.book,n.author,n.chap,n.page,n.quote,n.comment,tagsDe(n).join(' '),jour(n.created)].map(csvQ).join(';'))].join('\n');
 
 /* ---------- retrouver un passage dans le livre ---------- */
-function trouver(ch,quote){const re=quote.trim().split(/\s+/).map(w=>w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/(\p{L})(\d{1,3})(?=\P{L}*$)/u,'$1(?:$2)?')).join('\\s+');const m=ch.textContent.match(new RegExp(re));return m?plage(ch,m.index,m.index+m[0].length):null}
+function trouver(ch,quote){const re=quote.replace(/^- /gm,'').trim().split(/\s+/).map(w=>w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/(\p{L})(\d{1,3})(?=\P{L}*$)/u,'$1(?:$2)?')).join('\\s+');const m=carte(ch).t.match(new RegExp(re));return m?plage(ch,m.index,m.index+m[0].length):null}
 const notesDuLivre=()=>Store.all('notes').filter(n=>n.bid?n.bid===R.id:n.book===R.title);
 function souligner(){if(!window.Highlight||!CSS.highlights)return;if(!S.notes||!R.id||!R.ch){CSS.highlights.delete('cite');return}hl('cite',notesDuLivre().map(n=>trouver(R.ch.el,n.quote)).filter(Boolean),0)}
 async function voir(n){const b=books().find(b=>b.id===n.bid)||books().find(b=>b.title===n.book);if(!b)return toast('Ce livre n’est plus sur le téléphone');
