@@ -24,27 +24,46 @@ const srcOf=n=>n.getAttribute('src')||n.getAttribute('href')||n.getAttributeNS('
 /* Liens et points d'arrivée gardés sous la forme chemin#repère, uniques dans tout le livre */
 const APPEL=/^[\[(]?(\d{1,4}|[*†‡§]+|[a-z])[\])]?$/i;
 const repere=(h,dir,path)=>{const[f,a]=h.split('#');let d=a||'';try{d=decodeURIComponent(d)}catch(e){}return(f?res(dir,f):path)+(d?'#'+d:'')};
-function clean(src,dst,imgs,dir,path){for(const n of src.childNodes){
- if(n.nodeType===3){dst.append(n.data);continue}if(n.nodeType!==1)continue;
+/* Classes que la feuille de style du livre met en exposant : souvent la seule marque d'un appel de note */
+async function classesExposant(zip){const C=new Set();for(const f of zip.file(/\.css$/i)){const t=(await f.async('string')).replace(/\/\*[\s\S]*?\*\//g,'');
+ for(const m of t.matchAll(/([^{}]+)\{([^}]*)\}/g))if(/vertical-align\s*:\s*(super|text-top|top|\+?0*\.?[1-9][\d.]*(em|rem|ex|px|pt|%))/i.test(m[2]))for(const sel of m[1].split(','))for(const c of(sel.trim().split(/[\s>+~]+/).pop().match(/\.[\w-]+/g)||[]))C.add(c.slice(1))}return C}
+const BLOC=/^(p|div|h2|h3|li|td|th|blockquote|pre|br|tr)$/;
+/* c : contexte du fichier lu ; c.av = fin du texte déjà posé, pour savoir si un chiffre est collé à un mot */
+const colle=av=>/[\p{L}\p{P}]{2}$/u.test(av);
+const enAppel=(e,x)=>{e.dataset.n=x;e.textContent=''};
+function clean(src,dst,c){for(const n of src.childNodes){
+ if(n.nodeType===3){dst.append(n.data);c.av=(c.av+n.data).slice(-4);continue}if(n.nodeType!==1)continue;
  const t=n.localName.toLowerCase();
- if(t==='img'||t==='image'){const u=imgs[res(dir,srcOf(n)||'')];if(u){const im=document.createElement('img');im.src=u;im.alt='';dst.append(im)}continue}
- if(DROP.has(t))continue;const k=KEEP[t];const id=n.getAttribute('id')||(t==='a'&&n.getAttribute('name'));
- if(!k){if(id){const m=document.createElement('span');m.dataset.id=path+'#'+id;dst.append(m)}clean(n,dst,imgs,dir,path);continue}
- const e=document.createElement(k);if(id)e.dataset.id=path+'#'+id;const h=t==='a'&&n.getAttribute('href');
- if(h){if(/^https?:/i.test(h))e.dataset.web=h;else if(!/^[a-z]+:/i.test(h))e.dataset.to=repere(h,dir,path);if(/noteref/.test(n.getAttributeNS('http://www.idpf.org/2007/ops','type')||n.getAttribute('role')||''))e.dataset.ref='1'}
- dst.append(e);clean(n,e,imgs,dir,path);
+ if(t==='img'||t==='image'){const u=c.imgs[res(c.dir,srcOf(n)||'')];if(u){const im=document.createElement('img');im.src=u;im.alt='';dst.append(im)}continue}
+ if(DROP.has(t))continue;let k=KEEP[t];const id=n.getAttribute('id')||(t==='a'&&n.getAttribute('name'));
+ if(!k){if(id){const m=document.createElement('span');m.dataset.id=c.path+'#'+id;dst.append(m)}clean(n,dst,c);continue}
+ const h=t==='a'&&n.getAttribute('href'),brut=n.textContent.trim(),haut=t==='sup'||((n.getAttribute('class')||'').split(/\s+/).some(x=>c.sup.has(x))||/vertical-align\s*:\s*(super|text-top)/i.test(n.getAttribute('style')||''));
+ if(haut&&k==='span'&&!h&&brut.length<7)k='sup';if(BLOC.test(k))c.av='';
+ const e=document.createElement(k),av=c.av;if(id)e.dataset.id=c.path+'#'+id;
+ if(h){if(/^https?:/i.test(h))e.dataset.web=h;else if(!/^[a-z]+:/i.test(h))e.dataset.to=repere(h,c.dir,c.path);if(/noteref/.test([n.getAttributeNS('http://www.idpf.org/2007/ops','type'),n.getAttribute('epub:type'),n.getAttribute('role')].join(' ')))e.dataset.ref='1'}
+ dst.append(e);clean(n,e,c);
  // appel de note : affiché par la feuille de style, donc absent des mots cherchés et des citations
- const x=e.dataset.to&&e.textContent.trim();if(x&&APPEL.test(x)&&!e.querySelector('img')){e.dataset.n=x;if(e.querySelector('sup'))e.dataset.sup='1';e.textContent=''}}}
-async function build(ep,prog){const frag=document.createDocumentFragment(),chs=[];let i=0;
- for(const it of ep.spine){i++;prog?.(i,ep.spine.length);const path=res(ep.base,it.href);const f=ep.zip.file(path);if(!f)continue;const src=await f.async('string');
-  let doc=new DOMParser().parseFromString(src,'application/xhtml+xml');if(doc.getElementsByTagName('parsererror').length)doc=new DOMParser().parseFromString(src,'text/html');
-  const body=doc.getElementsByTagNameNS('*','body')[0]||doc.body;if(!body)continue;
+ if(APPEL.test(brut)&&!e.querySelector('img,[data-n]')){const c2=/^[\[(]?(\d|[*†‡§])/.test(brut)&&/\S$/.test(av);
+  if(e.dataset.to){const s=e.querySelector('sup')||haut||c2;enAppel(e,brut);if(s&&!e.closest('sup'))e.dataset.sup='1';c.av=av}
+  else if(k==='sup'&&!h&&/^\D?\d/.test(brut)&&colle(av)&&!e.closest('[data-to]')&&!n.parentNode?.closest?.('a')){enAppel(e,brut);e.dataset.libre='1';c.av=av}}
+ if(BLOC.test(k))c.av=''}}
+/* Livres mal convertis : « romans23 », sans lien ni exposant. On n'y touche que si c'est systématique. */
+function appelsNus(frag){if(frag.querySelector('[data-n]'))return;const w=document.createTreeWalker(frag,NodeFilter.SHOW_TEXT),L=[];let n;const re=/(?<=\p{Ll}{3}[.,;:!?”"’')\]]{0,3})\d{1,3}(?=[\s.,;:)”"]|$)/gu;
+ while(n=w.nextNode())for(const m of[...n.data.matchAll(re)].reverse())L.push([n,m.index,m[0]]);if(L.length<6)return;
+ for(const[t,i,x]of L){const r=t.splitText(i);r.data=r.data.slice(x.length);const s=document.createElement('sup');s.dataset.n=x;s.dataset.libre='1';r.before(s)}}
+async function build(ep,prog){const frag=document.createDocumentFragment(),chs=[],vus=new Set(),sup=await classesExposant(ep.zip);let i=0;
+ const lire=async path=>{vus.add(path);const f=ep.zip.file(path);if(!f)return;const src=await f.async('string');
+  let doc=new DOMParser().parseFromString(src,'application/xhtml+xml');if(doc.getElementsByTagName('parsererror').length)doc=new DOMParser().parseFromString(src.replace(/<(a|span|p|div|i|b|em)\b([^<>]*)\/>/gi,'<$1$2></$1>'),'text/html');
+  const body=doc.getElementsByTagNameNS('*','body')[0]||doc.body;if(!body)return;
   const dir=path.slice(0,path.lastIndexOf('/')+1),imgs={};
   for(const n of[...body.getElementsByTagNameNS('*','img'),...body.getElementsByTagNameNS('*','image')]){const p=res(dir,srcOf(n)||'');if(!imgs[p]){const z=ep.zip.file(p);if(z)imgs[p]=URL.createObjectURL(await z.async('blob'))}}
-  const sec=document.createElement('section');sec.className='ch';sec.dataset.id=path;clean(body,sec,imgs,dir,path);if(body.getAttribute('id')){const m=document.createElement('span');m.dataset.id=path+'#'+body.getAttribute('id');sec.prepend(m)}
-  if(!sec.textContent.trim()&&!sec.querySelector('img'))continue;
-  const h=sec.querySelector('h2,h3');chs.push({el:sec,title:(h?.textContent||doc.title||('Partie '+(chs.length+1))).replace(/\s+/g,' ').trim().slice(0,80)});frag.append(sec)}
- return{frag,chs}}
+  const sec=document.createElement('section');sec.className='ch';sec.dataset.id=path;clean(body,sec,{imgs,dir,path,sup,av:''});if(body.getAttribute('id')){const m=document.createElement('span');m.dataset.id=path+'#'+body.getAttribute('id');sec.prepend(m)}
+  if(!sec.textContent.trim()&&!sec.querySelector('img'))return;
+  const h=sec.querySelector('h2,h3');chs.push({el:sec,title:(h?.textContent||doc.title||('Partie '+(chs.length+1))).replace(/\s+/g,' ').trim().slice(0,80)});frag.append(sec)};
+ for(const it of ep.spine){prog?.(++i,ep.spine.length);await lire(res(ep.base,it.href))}
+ // notes rangées dans un fichier hors du fil de lecture : ajoutées à la fin
+ for(const p of new Set([...frag.querySelectorAll('[data-to]')].map(e=>e.dataset.to.split('#')[0])))if(!vus.has(p)&&/html?$/i.test(p))await lire(p);
+ appelsNus(frag);return{frag,chs}}
 
 /* Vignette de couverture (JPEG léger), ou '' si le livre n'en a pas */
 async function vignette(ep){const f=ep.couv&&ep.zip.file(res(ep.base,ep.couv.href));if(!f)return'';const u=URL.createObjectURL(new Blob([await f.async('arraybuffer')],{type:ep.couv.type}));

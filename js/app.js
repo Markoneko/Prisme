@@ -67,12 +67,26 @@ function marker(f){const top=stage.offsetTop,h=stage.clientHeight-20,hue=270*(1-
 function toggleTop(on){$('#top').classList.toggle('on',on)}
 $('#back').onclick=()=>{R.id=null;view('home')};
 /* ---------- liens du livre : un appel de note s'ouvre en fiche, le reste emmène à la page, avec retour ---------- */
-function lienA(x,y){for(const[a,b]of[[0,0],[0,-10],[0,10],[-10,0],[10,0],[-9,-9],[9,-9],[-9,9],[9,9]]){const l=document.elementFromPoint(x+a,y+b)?.closest?.('#flow [data-to],#flow [data-web]');if(l)return l}}
-const cibleDe=l=>R.ids.get(l.dataset.to)||R.ids.get(l.dataset.to.split('#')[0]);
-function blocNote(t){const B='p,li,td,blockquote';let b=t.closest(B)||(t.matches('div,section')?t:t.parentElement);const court=e=>e.textContent.replace(/[\s\d.*†‡\[\]()↩↑]/g,'').length<3;if(b.matches('.ch'))return[];const L=[b];if(court(b)&&b.nextElementSibling)L.push(b.nextElementSibling);return L}
-function suivre(l){if(l.dataset.web){window.open(l.dataset.web,'_blank','noopener');return}const t=cibleDe(l);if(!t)return toast('Ce lien ne mène nulle part dans le livre');
- const appel=l.dataset.ref||l.dataset.n||l.closest('sup')||l.querySelector('sup'),apres=l.compareDocumentPosition(t)&Node.DOCUMENT_POSITION_FOLLOWING;
- if(appel&&apres){const L=blocNote(t);if(L.length&&L.reduce((n,e)=>n+e.textContent.length,0)<2500&&L.some(e=>e.textContent.trim())){const o=$('#nbTxt');o.textContent='';for(const e of L){const c=document.createElement('div');c.append(...e.cloneNode(true).childNodes);o.append(c)}$('#nbGo').onclick=()=>{closeSheets();saut(t)};openSheet('nb');return}}
+function lienA(x,y){for(const[a,b]of[[0,0],[0,-10],[0,10],[-10,0],[10,0],[-9,-9],[9,-9],[-9,9],[9,9]]){const l=document.elementFromPoint(x+a,y+b)?.closest?.('#flow [data-to],#flow [data-web],#flow [data-libre]');if(l)return l}}
+const suit=(a,b)=>!!(a.compareDocumentPosition(b)&Node.DOCUMENT_POSITION_FOLLOWING);
+function cibleDe(l){const to=l.dataset.to,d=R.ids.get(to);if(d)return d;const k=to.indexOf('#');if(k>=0){const a=to.slice(k).toLowerCase(),c=[...R.ids].filter(([i])=>i.toLowerCase().endsWith(a)).map(x=>x[1]);if(c.length)return c.find(e=>suit(l,e))||c[0]}return R.ids.get(k<0?to:to.slice(0,k))}
+const texte=e=>[...e.childNodes].map(n=>n.nodeType===3?n.data:n.dataset?.n||texte(n)).join('');
+const court=e=>texte(e).replace(/[\s\d.*†‡§\[\]()↩↑]/g,'').length<3;
+const BL='p,li,td,blockquote,h2,h3';
+/* Du point d'arrivée au texte de la note : ancre vide posée avant, numéro seul sur sa ligne, etc. */
+function blocNote(t){if(t.matches('.ch'))return[];let b=t.closest(BL)||(t.matches('div')?t:null);if(!b){b=t;while(b&&!b.nextElementSibling&&!b.parentElement.matches('.ch'))b=b.parentElement;b=!t.textContent.trim()&&b?.nextElementSibling||t.parentElement}if(!b||b.matches('.ch,h2,h3'))return[];const L=[b];if(court(b)&&b.nextElementSibling)L.push(b.nextElementSibling);return L}
+/* Appel sans lien utilisable : on cherche plus loin le paragraphe qui commence par ce numéro.
+   Si la numérotation repart à chaque chapitre, on prend la série de même rang. */
+function noteNumero(l,x,zone){const N=x.replace(/\D/g,'');if(!N)return null;const S=[[]];for(const c of R.chs){if(zone?c.el!==zone:!(c.el===l.closest('.ch')||suit(l,c.el)))continue;
+  for(const b of c.el.querySelectorAll('p,li,td,div')){if(b.querySelector('p,li,div')||!zone&&!suit(l,b)||b.contains(l))continue;const m=texte(b).match(/^\s*[\[(]?(\d{1,4})(?:[\])]|\.(?!\d)|\s|\u00a0|(?=\p{Lu}))/u);if(!m)continue;if(m[1]==='1'&&S.at(-1).length)S.push([]);S.at(-1).push([m[1],b])}}
+ const ok=S.map(s=>s.find(([n])=>n===N)?.[1]);if(ok.filter(Boolean).length<2)return ok.find(Boolean)||null;
+ let rang=-1;for(const c of R.chs){if([...c.el.querySelectorAll('[data-n]')].some(e=>e.dataset.n.replace(/\D/g,'')==='1'&&!S.flat().some(([,b])=>b.contains(e))))rang++;if(c.el===l.closest('.ch'))break}return ok[Math.max(0,rang)]||ok.find(Boolean)}
+function fiche2(L,t){const o=$('#nbTxt');o.textContent='';for(const e of L){const c=document.createElement('div');c.append(...e.cloneNode(true).childNodes);o.append(c)}$('#nbGo').onclick=()=>{closeSheets();saut(t)};openSheet('nb')}
+function suivre(l){if(l.dataset.web){window.open(l.dataset.web,'_blank','noopener');return}
+ const x=l.dataset.n||'';let t=l.dataset.to?cibleDe(l):null;const appel=l.dataset.ref||x||l.closest('sup')||l.querySelector('sup');
+ if(appel&&x&&(!t||t.matches('.ch')))t=noteNumero(l,x,t)||t;
+ if(!t)return toast(x?'Note '+x+' introuvable dans ce livre':'Ce lien ne mène nulle part dans le livre');
+ if(appel&&suit(l,t)){const L=blocNote(t);if(L.length&&L.reduce((n,e)=>n+e.textContent.length,0)<2500&&L.some(e=>e.textContent.trim()))return fiche2(L,t)}
  saut(t)}
 $('#nbTxt').onclick=e=>{const l=e.target.closest('[data-web]');if(l)window.open(l.dataset.web,'_blank','noopener')};
 /* Page d'un élément ou d'une plage : on affiche son chapitre, puis on mesure */

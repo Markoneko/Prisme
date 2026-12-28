@@ -131,3 +131,4 @@ input[type=range]{width:100%;accent-color:var(--laiton);height:32px}
 .ncorps{display:block;width:100%;text-align:left;padding:0;border-radius:4px}.ncorps .c,.ncorps .m{display:block}
 #nTitre{line-height:1.15;overflow-wrap:anywhere}
 [data-n]::after{content:attr(data-n)}[data-sup]{font-size:.75em;vertical-align:super;line-height:0}
+#flow [data-libre]{color:var(--laiton)}
