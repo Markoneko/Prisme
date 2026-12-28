@@ -9,6 +9,7 @@ Une liseuse ePub pour progresser en anglais en lisant. Elle s'installe sur le t�
 - [x] Recevoir un livre par le menu Partager d'Android *(à valider sur téléphone)*
 - [x] Signet spectral : un trait de 3 × 20 px descend la marge gauche, du violet au rouge
 - [x] Couverture du livre dans la bibliothèque
+- [x] Liens du livre : une note de bas de page s'ouvre en fiche, un renvoi emmène à la page, avec retour
 - [x] Page actuelle / total, sommaire, reprise là où l'on s'est arrêté
 - [x] Menu discret « Aa » : taille, interligne, marges, police
 - [x] Écran gardé allumé pendant la lecture (réglable ; relâché après 10 min sans toucher)
@@ -32,6 +33,9 @@ Une liseuse ePub pour progresser en anglais en lisant. Elle s'installe sur le t�
 
 ### Noter (en option)
 - [x] Citation d'une phrase, d'un passage ou du paragraphe, avec livre, page et commentaire
+- [x] Carnet par livre et par chapitre, étiquettes `#mot`, recherche, commentaire modifiable
+- [x] Passages cités soulignés dans le texte, retour au passage depuis la note
+- [x] Export Markdown (une fiche par livre, avec propriétés) et CSV
 - [x] Envoi vers une note Obsidian, ou copie en Markdown
 
 ### Hors ligne
@@ -48,6 +52,7 @@ Une liseuse ePub pour progresser en anglais en lisant. Elle s'installe sur le t�
 | `js/stockage.js` | réglages, mots, notes, livres |
 | `js/epub.js` | lecture des ePub |
 | `js/dico.js` | dictionnaire, accent tonique, traduction, voix |
+| `js/notes.js` | carnet, étiquettes, exports, Obsidian |
 | `js/app.js` | écrans, lecture, révision, notes |
 | `sw.js` | hors ligne et partage ; changer `VERSION` à chaque livraison |
 

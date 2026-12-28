@@ -28,7 +28,7 @@ async function importBook(f){showErr('');ld(true,'Import…');
 $('#file').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)importBook(f)});
 function ld(on,t){$('#loading').classList.toggle('on',on);if(t)$('#ldTxt').textContent=t}
 function view(id){$$('.view').forEach(v=>v.classList.toggle('on',v.id===id));closeSheets();if(id==='home')renderHome();veiller()}
-$$('[data-home]').forEach(b=>b.onclick=()=>view(R.id?'rd':'home'));
+$$('[data-home]').forEach(b=>b.onclick=()=>{if($('#notes').classList.contains('on')&&NV.liste&&NV.livre!=null){NV.livre=null;return renderNotes()}view(R.id?'rd':'home')});
 $('#later').onclick=()=>view(R.id?'rd':'home');
 $('#goPrefs').onclick=()=>{syncSet();openSheet('pf')};
 
@@ -49,7 +49,7 @@ async function openBook(id){ld(true,'Ouverture…');
   if(id==='alice')bk=buildSample();else{const rec=await IDB.get(id);if(!rec)throw 0;const ep=await parseEpub(rec.data);langue=ep.lang;bk=await build(ep,(i,n)=>$('#ldTxt').textContent=`Mise en page… ${Math.round(i/n*100)} %`)}
   flow.lang=langue;flow.textContent='';flow.append(bk.frag);const end=document.createElement('span');end.id='end';flow.append(end);
   await Promise.race([Promise.all([...flow.querySelectorAll('img')].map(i=>i.complete||new Promise(r=>i.onload=i.onerror=r))),new Promise(r=>setTimeout(r,5000))]);
-  R={id,title:meta.title,author:meta.author,chs:bk.chs,page:0,total:1,step:1};$('#bkT').textContent=meta.title;
+  R={id,title:meta.title,author:meta.author,chs:bk.chs,page:0,total:1,step:1,ids:new Map([...flow.querySelectorAll('[data-id]')].map(e=>[e.dataset.id,e]))};finRetour();$('#bkT').textContent=meta.title;
   view('rd');await document.fonts?.ready;layout(pos(id));LS.set('last',id)}
  catch(e){showErr('Impossible d’ouvrir ce livre.')}ld(false)}
 function applyStyle(){flow.style.fontSize=S.size+'px';flow.style.lineHeight=S.lh;flow.classList.toggle('sans',S.font==='sans');document.body.classList.toggle('notes',!!S.notes)}
@@ -62,16 +62,30 @@ function go(p,instant){if(!R.id)return;p=Math.max(0,Math.min(R.total-1,p));R.pag
  // Un seul chapitre affiché à la fois : c'est ce qui rend le tournage rapide sur un long livre
  const ch=R.chs.findLast(c=>c.page<=p)||R.chs[0];if(ch!==R.ch){R.ch?.el.classList.remove('vu');ch.el.classList.add('vu');R.ch=ch;instant=true;setTimeout(dorer)}
  flow.style.transition=instant?'none':'';flow.style.transform=`translateX(${-(p-ch.page)*R.step}px)`;
- $('#pg').textContent=`${p+1} / ${R.total}`;const f=R.total>1?p/(R.total-1):1;LS.set('pos.'+R.id,f);marker(f);clearHl()}
+ $('#pg').textContent=`${p+1} / ${R.total}`;if(R.retour!=null&&R.tours++>8)finRetour();const f=R.total>1?p/(R.total-1):1;LS.set('pos.'+R.id,f);marker(f);clearHl()}
 function marker(f){const top=stage.offsetTop,h=stage.clientHeight-20,hue=270*(1-f),m=$('#mk');m.style.top=(top+f*h)+'px';m.style.background=`hsl(${hue.toFixed(0)} ${hue>45&&hue<190?'75%':'85%'} ${hue>45&&hue<170?'46%':'58%'})`}
 function toggleTop(on){$('#top').classList.toggle('on',on)}
 $('#back').onclick=()=>{R.id=null;view('home')};
+/* ---------- liens du livre : un appel de note s'ouvre en fiche, le reste emmène à la page, avec retour ---------- */
+function lienA(x,y){for(const[a,b]of[[0,0],[0,-10],[0,10],[-10,0],[10,0],[-9,-9],[9,-9],[-9,9],[9,9]]){const l=document.elementFromPoint(x+a,y+b)?.closest?.('#flow [data-to],#flow [data-web]');if(l)return l}}
+const cibleDe=l=>R.ids.get(l.dataset.to)||R.ids.get(l.dataset.to.split('#')[0]);
+function blocNote(t){const B='p,li,td,blockquote';let b=t.closest(B)||(t.matches('div,section')?t:t.parentElement);const court=e=>e.textContent.replace(/[\s\d.*†‡\[\]()↩↑]/g,'').length<3;if(b.matches('.ch'))return[];const L=[b];if(court(b)&&b.nextElementSibling)L.push(b.nextElementSibling);return L}
+function suivre(l){if(l.dataset.web){window.open(l.dataset.web,'_blank','noopener');return}const t=cibleDe(l);if(!t)return toast('Ce lien ne mène nulle part dans le livre');
+ const appel=l.dataset.ref||l.dataset.n||l.closest('sup')||l.querySelector('sup'),apres=l.compareDocumentPosition(t)&Node.DOCUMENT_POSITION_FOLLOWING;
+ if(appel&&apres){const L=blocNote(t);if(L.length&&L.reduce((n,e)=>n+e.textContent.length,0)<2500&&L.some(e=>e.textContent.trim())){const o=$('#nbTxt');o.textContent='';for(const e of L){const c=document.createElement('div');c.append(...e.cloneNode(true).childNodes);o.append(c)}$('#nbGo').onclick=()=>{closeSheets();saut(t)};openSheet('nb');return}}
+ saut(t)}
+$('#nbTxt').onclick=e=>{const l=e.target.closest('[data-web]');if(l)window.open(l.dataset.web,'_blank','noopener')};
+/* Page d'un élément ou d'une plage : on affiche son chapitre, puis on mesure */
+function pageDe(o){const el=o.startContainer||o,ch=R.chs.find(c=>c.el.contains(el));if(!ch)return null;go(ch.page,true);const b=o.getClientRects()[0]||o.getBoundingClientRect();return ch.page+Math.max(0,Math.floor((b.left-flow.getBoundingClientRect().left+4)/R.step))}
+function saut(o){const de=R.page,p=pageDe(o);if(p==null)return;go(p,true);if(p!==de){R.retour=de;R.tours=0;$('#ret').textContent='↩ p. '+(de+1);$('#ret').classList.remove('hide')}}
+function finRetour(){R.retour=null;$('#ret').classList.add('hide')}
+$('#ret').onclick=()=>{const p=R.retour;finRetour();go(p,true)};
 let pd=null,lpT;
 stage.addEventListener('pointerdown',e=>{if($('#top').classList.contains('on')){toggleTop(false);pd=null;return}pd={x:e.clientX,y:e.clientY,long:false};clearTimeout(lpT);lpT=setTimeout(()=>{if(pd){pd.long=true;pickAt(pd.x,pd.y)}},420)});
 stage.addEventListener('pointermove',e=>{if(!pd)return;if(pd.long)etendre(e.clientX,e.clientY);else if(Math.hypot(e.clientX-pd.x,e.clientY-pd.y)>10)clearTimeout(lpT)});
 stage.addEventListener('pointerup',e=>{clearTimeout(lpT);if(!pd)return;const d=pd;pd=null;if(d.long)return lacher();const dx=e.clientX-d.x,dy=e.clientY-d.y;
  if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy))return go(R.page+(dx<0?1:-1));if(Math.hypot(dx,dy)>10)return;
- const W=stage.clientWidth;if(e.clientX<W*.3)go(R.page-1);else if(e.clientX>W*.7)go(R.page+1);else toggleTop(true)});
+ const l=lienA(e.clientX,e.clientY);if(l)return suivre(l);const W=stage.clientWidth;if(e.clientX<W*.3)go(R.page-1);else if(e.clientX>W*.7)go(R.page+1);else toggleTop(true)});
 stage.addEventListener('pointercancel',()=>{clearTimeout(lpT);pd=null;prise=null;clearHl()});
 stage.addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('keydown',e=>{if(!$('#rd').classList.contains('on')||document.querySelector('.sheet.on'))return;if(e.key==='ArrowRight'||e.key===' ')go(R.page+1);if(e.key==='ArrowLeft')go(R.page-1)});
@@ -164,7 +178,7 @@ $('#wSent').onclick=()=>{if(cur?.info)phraseFr(cur)};
 function formes(c){const F=new Set([c.word,c.lemme].map(norm)),w=norm(c.lemme),v=/verbe/.test(c.nature),n=/^nom/.test(c.nature);if(w.length<3||/\s/.test(w)||!(v||n))return F;
  F.add(/[^aeiou]y$/.test(w)?w.slice(0,-1)+'ies':/(s|x|z|ch|sh|o)$/.test(w)?w+'es':w+'s');
  if(v){const d=/^[^aeiou]*[aeiou][^aeiouwxy]$/.test(w)?w+w.at(-1):w;F.add(/e$/.test(w)?w+'d':/[^aeiou]y$/.test(w)?w.slice(0,-1)+'ied':d+'ed');F.add(/[^e]e$/.test(w)?w.slice(0,-1)+'ing':d+'ing')}return F}
-function dorer(){if(!window.Highlight||!CSS.highlights)return;if(!S.or||!R.ch){CSS.highlights.delete('su');return}
+function dorer(){souligner();if(!window.Highlight||!CSS.highlights)return;if(!S.or||!R.ch){CSS.highlights.delete('su');return}
  const T=new Map();for(const c of Store.all('cards')){const L=norm(c.lemme),k=L.indexOf(' '),F=k<0?[...formes(c)]:[...formes({word:L.slice(0,k),lemme:L.slice(0,k),nature:'verbe'})].map(f=>f+L.slice(k)).concat(norm(c.word));
   for(const f of F){const e=f.replace(/’/g,"'"),j=e.indexOf(' '),t=j<0?e:e.slice(0,j),q=j<0?'':e.slice(j);if(!T.has(t))T.set(t,new Set());T.get(t).add(q)}}
  const out=[];if(T.size){const w=document.createTreeWalker(R.ch.el,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode()){const t=n.data.toLowerCase().replace(/[’\n]/g,x=>x==='’'?"'":' ');if(t.length!==n.data.length)continue;
@@ -173,14 +187,10 @@ function dorer(){if(!window.Highlight||!CSS.highlights)return;if(!S.or||!R.ch){C
  hl('su',out,1)}
 
 /* ---------- notes ---------- */
-$('#wCite').onclick=()=>{$('#wNote').classList.toggle('hide');$('#noteTxt').focus()};
-const md=n=>`> ${n.quote.replace(/\n/g,'\n> ')}\n> — *${n.book}*${n.author?', '+n.author:''}, p. ${n.page}${n.chap?' ('+n.chap+')':''}\n${n.comment?'\n'+n.comment+'\n':''}\n`;
-const notePath=t=>(S.path||'Lectures/{titre}').replace('{titre}',t.replace(/[\\/:*?"<>|#^[\]]/g,' ').replace(/\s+/g,' ').trim());
-const obs=n=>'obsidian://new?'+(S.vault?'vault='+encodeURIComponent(S.vault)+'&':'')+'file='+encodeURIComponent(notePath(n.book))+'&content='+encodeURIComponent('\n'+md(n))+'&append=true';
-function noteActs(n,box){const a=document.createElement('a');a.className='pill';a.style.cssText='display:inline-flex;align-items:center;min-height:44px;text-decoration:none';a.href=obs(n);a.textContent='Envoyer à Obsidian';const c=document.createElement('button');c.className='lnk';c.textContent='Copier en Markdown';c.onclick=()=>copy(md(n));box.append(a,c)}
+$('#wCite').onclick=()=>{$('#wNote').classList.toggle('hide');pucesTags($('#wTags'),$('#noteTxt'));$('#noteTxt').focus()};
 async function copy(t){try{await navigator.clipboard.writeText(t);toast('Copié')}catch(e){toast('Copie refusée par le navigateur')}}
-$('#nSave').onclick=async()=>{const n={id:uid(),quote:$('#nPara').checked?cur.para:cur.passage?cur.sent.text.slice(cur.marks[0][0],cur.marks.at(-1)[1])+(cur.sent.text.slice(cur.marks.at(-1)[1]).match(/^[.!?…]+["”’)\]]*/)?.[0]||''):cur.sent.text,comment:$('#noteTxt').value.trim(),book:cur.book,author:cur.author,page:cur.page,chap:cur.chap,word:cur.word,created:Date.now()};
- await Store.put('notes',n);$('#noteTxt').value='';const d=$('#nDone');d.textContent='';d.classList.remove('hide');noteActs(n,d);toast('Note enregistrée')};
+$('#nSave').onclick=async()=>{const n={id:uid(),quote:$('#nPara').checked?cur.para:cur.passage?cur.sent.text.slice(cur.marks[0][0],cur.marks.at(-1)[1])+(cur.sent.text.slice(cur.marks.at(-1)[1]).match(/^[.!?…]+["”’)\]]*/)?.[0]||''):cur.sent.text,comment:$('#noteTxt').value.trim(),book:cur.book,author:cur.author,page:cur.page,chap:cur.chap,word:cur.word,bid:R.id,ci:R.chs.indexOf(R.ch),created:Date.now()};
+ await Store.put('notes',n);$('#noteTxt').value='';const d=$('#nDone');d.textContent='';d.classList.remove('hide');noteActs(n,d);souligner();toast('Note enregistrée')};
 
 /* ---------- révision ---------- */
 let queue=[],shown=false;
@@ -211,15 +221,6 @@ const csv=()=>['mot;prononciation US;traduction;sens;définition;phrase;livre;pa
 function save(filename,data){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1e4)}
 $('#csv').onclick=()=>save('prisme-mots.csv','\ufeff'+csv());$('#csvCp').onclick=()=>copy(csv());
 $('#goRev').onclick=()=>openCards('rev');$('#goAll').onclick=()=>openCards(dueCards().length?'rev':'all');
-
-function renderNotes(){const ns=[...Store.all('notes')].sort((a,b)=>b.created-a.created),L=$('#nList');L.textContent='';
- if(!ns.length){L.innerHTML='<div class="empty">Aucune note.<br>En lisant : appui long, puis « Citer ».</div>';return}
- for(const n of ns){const d=document.createElement('div');d.className='note';const q=document.createElement('q');q.textContent=n.quote;d.append(q);if(n.comment)d.append(para(n.comment,'c'));
-  d.append(para(`${n.book}, p. ${n.page}${n.chap?' · '+n.chap:''}`,'m'));const r=document.createElement('div');r.className='row';noteActs(n,r);
-  const x=document.createElement('button');x.className='lnk';x.textContent='Supprimer';x.onclick=async()=>{if(x.dataset.s!=='1'){x.dataset.s='1';x.textContent='Confirmer la suppression';return}await Store.del('notes',n.id);renderNotes()};r.append(x);d.append(r);L.append(d)}}
-const allMd=()=>{const by={};for(const n of Store.all('notes'))(by[n.book]??=[]).push(n);return Object.entries(by).map(([b,ns])=>`# ${b}\n\n`+ns.sort((a,c)=>a.page-c.page).map(md).join('\n')).join('\n')};
-$('#mdAll').onclick=()=>save('prisme-notes.md',allMd());
-$('#goNotes').onclick=$('#ntB').onclick=()=>{view('notes');renderNotes()};
 
 /* ---------- feuilles ---------- */
 function openSheet(id){$$('.sheet').forEach(s=>s.classList.toggle('on',s.id===id));$('#scrim').classList.add('on');toggleTop(false)}

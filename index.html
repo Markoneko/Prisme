@@ -36,6 +36,7 @@
 <div id="stage"><div id="flow"></div></div>
 <div id="mk"></div>
 <div id="pg"></div>
+<button id="ret" class="hide"></button>
 <div id="top">
  <button class="ic" id="back" aria-label="Bibliothèque"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
  <span class="t" id="bkT"></span>
@@ -59,8 +60,11 @@
 
 <section id="notes" class="view">
 <div class="wrap">
- <div class="bar"><button class="ic" data-home aria-label="Retour"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2>Notes</h2><button class="lnk" id="mdAll">Exporter (.md)</button></div>
+ <div class="bar"><button class="ic" data-home aria-label="Retour"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="nTitre">Notes</h2><button class="lnk" id="nTous">Tous les livres</button></div>
+ <input type="text" id="nQ" placeholder="Chercher dans les notes" aria-label="Chercher dans les notes" enterkeyhint="search">
+ <div class="tags" id="nTags"></div>
  <div id="nList"></div>
+ <div class="foot" id="nExp"><button class="lnk" id="mdAll">Exporter en Markdown</button><button class="lnk" id="csvN">Exporter en CSV</button></div>
 </div>
 </section>
 
@@ -77,10 +81,17 @@
  <div class="row"><button class="pill" id="wAdd">Ajouter aux mots</button><button class="lnk" id="wSent">Traduire la phrase</button><button class="lnk" id="wPlus">Ma traduction</button><button class="lnk notes-only" id="wCite">Citer</button></div>
  <div id="wNote" class="hide">
   <label class="ck"><input type="checkbox" id="nPara"> Citer tout le paragraphe</label>
-  <textarea id="noteTxt" placeholder="Ton commentaire (facultatif)"></textarea>
+  <textarea id="noteTxt" placeholder="Ton commentaire, avec des #étiquettes si tu veux"></textarea>
+  <div class="tags" id="wTags"></div>
   <div class="row"><button class="pill solid" id="nSave">Enregistrer la note</button></div>
   <div id="nDone" class="row hide"></div>
  </div>
+</div>
+
+<div class="sheet" id="nb" role="dialog" aria-label="Note du livre">
+ <div class="wh"><h2 style="font-size:26px">Note du livre</h2><button class="ic" data-close aria-label="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+ <div id="nbTxt"></div>
+ <button class="lnk" id="nbGo">Aller à la note</button>
 </div>
 
 <div class="sheet" id="st" role="dialog" aria-label="Mise en page">
@@ -114,6 +125,7 @@
 <script src="js/stockage.js"></script>
 <script src="js/epub.js"></script>
 <script src="js/dico.js"></script>
+<script src="js/notes.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
