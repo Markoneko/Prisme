@@ -320,4 +320,5 @@ syncSet();renderHome();
 (async()=>{ // couvertures des livres importés avant cette version
  for(const b of LS.get('books',[]).filter(b=>b.couv==null)){let v='';try{const r=await IDB.get(b.id);if(r?.data)v=await vignette(await parseEpub(r.data))}catch(e){}
   LS.set('books',LS.get('books',[]).map(x=>x.id===b.id?{...x,couv:v}:x));if(v&&$('#home').classList.contains('on'))renderHome()}})();
+window.pret=true;navigator.storage?.persist?.(); // demande au navigateur de ne jamais faire le ménage ici
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
