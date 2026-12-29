@@ -27,7 +27,7 @@ async function importBook(f){showErr('');ld(true,'Import…');
  catch(err){ld(false);view('home');showErr(err.message==='drm'?'Ce livre est protégé par DRM : il ne peut pas être ouvert ici.':'Ce fichier n’a pas pu être lu comme un ePub.')}}
 $('#file').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)importBook(f)});
 function ld(on,t){$('#loading').classList.toggle('on',on);if(t)$('#ldTxt').textContent=t}
-function view(id){finSel();$$('.view').forEach(v=>v.classList.toggle('on',v.id===id));closeSheets();if(id==='home')renderHome();veiller()}
+function view(id){finSel();if(Z)fermerImage();$$('.view').forEach(v=>v.classList.toggle('on',v.id===id));closeSheets();if(id==='home')renderHome();veiller()}
 $$('[data-home]').forEach(b=>b.onclick=()=>{if($('#notes').classList.contains('on')&&NV.liste&&NV.livre!=null){NV.livre=null;return renderNotes()}view(R.id?'rd':'home')});
 $('#later').onclick=()=>view(R.id?'rd':'home');
 $('#goPrefs').onclick=()=>{syncSet();openSheet('pf')};
@@ -98,15 +98,31 @@ function eclair(o){const r=o.startContainer?o:document.createRange();if(r!==o)r.
 function finRetour(){R.retour=null;$('#ret').classList.add('hide')}
 $('#ret').onclick=()=>{const p=R.retour;finRetour();go(p,true)};
 let pd=null,lpT;
-stage.addEventListener('pointerdown',e=>{if($('#top').classList.contains('on')){toggleTop(false);pd=null;return}pd={x:e.clientX,y:e.clientY,long:false,lien:SEL?null:lienA(e.clientX,e.clientY)};clearTimeout(lpT);lpT=setTimeout(()=>{if(pd&&!pd.lien?.dataset.n)pd.long=pickAt(pd.x,pd.y)},420)});
+stage.addEventListener('pointerdown',e=>{if($('#top').classList.contains('on')){toggleTop(false);pd=null;return}pd={x:e.clientX,y:e.clientY,long:false,lien:SEL?null:lienA(e.clientX,e.clientY),img:SEL?null:imageA(e)};clearTimeout(lpT);lpT=setTimeout(()=>{if(pd&&!pd.lien?.dataset.n)pd.long=pickAt(pd.x,pd.y)},420)});
 stage.addEventListener('pointermove',e=>{if(!pd)return;if(pd.long)etendre(e.clientX,e.clientY);else if(Math.hypot(e.clientX-pd.x,e.clientY-pd.y)>14)clearTimeout(lpT)});
 stage.addEventListener('pointerup',e=>{clearTimeout(lpT);if(!pd)return;const d=pd;pd=null;if(d.long)return lacher();const dx=e.clientX-d.x,dy=e.clientY-d.y;
  if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy))return go(R.page+(dx<0?1:-1));if(Math.hypot(dx,dy)>28)return;
- if(d.lien)return suivre(d.lien);const W=stage.clientWidth;if(SEL&&e.clientX>W*.3&&e.clientX<W*.7)return finSel();if(e.clientX<W*.3)go(R.page-1);else if(e.clientX>W*.7)go(R.page+1);else toggleTop(true)});
+ if(d.lien)return suivre(d.lien);if(d.img)return ouvrirImage(d.img);const W=stage.clientWidth;if(SEL&&e.clientX>W*.3&&e.clientX<W*.7)return finSel();if(e.clientX<W*.3)go(R.page-1);else if(e.clientX>W*.7)go(R.page+1);else toggleTop(true)});
 stage.addEventListener('pointercancel',()=>{clearTimeout(lpT);pd=null;prise=null;clearHl()});
 stage.addEventListener('contextmenu',e=>e.preventDefault());
-addEventListener('keydown',e=>{if(!$('#rd').classList.contains('on')||document.querySelector('.sheet.on'))return;if(e.key==='ArrowRight'||e.key===' ')go(R.page+1);if(e.key==='ArrowLeft')go(R.page-1)});
+addEventListener('keydown',e=>{if(Z){if(e.key==='Escape')fermerImage();return}if(!$('#rd').classList.contains('on')||document.querySelector('.sheet.on'))return;if(e.key==='ArrowRight'||e.key===' ')go(R.page+1);if(e.key==='ArrowLeft')go(R.page-1)});
 let rzT;addEventListener('resize',()=>{clearTimeout(rzT);rzT=setTimeout(()=>{if($('#rd').classList.contains('on'))layout(pos(R.id))},150)});
+
+/* ---------- illustrations en plein écran : pincer, double-toucher, déplacer ---------- */
+function imageA(e){const i=e.target.closest?.('#flow img');if(!i)return null;const b=i.getBoundingClientRect(),W=stage.clientWidth;return b.width<60||b.height<40||e.clientX<W*.1||e.clientX>W*.9?null:i}
+let Z=null;
+function ouvrirImage(i){const v=$('#vImg');v.src=i.src;Z={k:1,x:0,y:0,p:new Map(),t:0};$('#vue').classList.remove('hide');cadreZ()}
+function cadreZ(){const v=$('#vImg'),w=v.naturalWidth||300,h=v.naturalHeight||150,f=Math.min(innerWidth/w,innerHeight/h);v.style.width=w*f+'px';v.style.height=h*f+'px';dessineZ()}
+function fermerImage(){Z=null;$('#vue').classList.add('hide');$('#vImg').removeAttribute('src')}
+function dessineZ(){const v=$('#vImg'),w=v.offsetWidth*Z.k,h=v.offsetHeight*Z.k,mx=Math.max(0,(w-innerWidth)/2),my=Math.max(0,(h-innerHeight)/2);Z.x=Math.max(-mx,Math.min(mx,Z.x));Z.y=Math.max(-my,Math.min(my,Z.y));v.style.transform=`translate(${Z.x}px,${Z.y}px) scale(${Z.k})`}
+/* Le point (x,y) de l'écran reste sous les doigts pendant qu'on change d'échelle */
+function zoomer(k,x,y){k=Math.max(1,Math.min(8,k));const cx=x-innerWidth/2,cy=y-innerHeight/2,f=k/Z.k;Z.x=cx-(cx-Z.x)*f;Z.y=cy-(cy-Z.y)*f;Z.k=k;dessineZ()}
+{const v=$('#vue'),pince=()=>{const[a,b]=[...Z.p.values()];return{d:Math.hypot(a.x-b.x,a.y-b.y)||1,x:(a.x+b.x)/2,y:(a.y+b.y)/2}};
+ v.onpointerdown=e=>{if(!Z||e.target.closest('button'))return;v.setPointerCapture(e.pointerId);Z.p.set(e.pointerId,{x:e.clientX,y:e.clientY});Z.bouge=Z.p.size>1;Z.d0={x:e.clientX,y:e.clientY}};
+ v.onpointermove=e=>{const a=Z?.p.get(e.pointerId);if(!a)return;if(Z.p.size===2){const o=pince();a.x=e.clientX;a.y=e.clientY;const n=pince();Z.x+=n.x-o.x;Z.y+=n.y-o.y;zoomer(Z.k*n.d/o.d,n.x,n.y);return}
+  if(Math.hypot(e.clientX-Z.d0.x,e.clientY-Z.d0.y)>8)Z.bouge=true;if(Z.bouge){Z.x+=e.clientX-a.x;Z.y+=e.clientY-a.y;dessineZ()}a.x=e.clientX;a.y=e.clientY};
+ v.onpointerup=v.onpointercancel=e=>{if(!Z?.p.delete(e.pointerId)||Z.bouge||e.type!=='pointerup')return;const n=Date.now();if(n-Z.t<320){Z.t=0;zoomer(Z.k>1.2?1:3,e.clientX,e.clientY)}else Z.t=n};
+ v.onwheel=e=>{e.preventDefault();if(Z)zoomer(Z.k*(e.deltaY<0?1.2:1/1.2),e.clientX,e.clientY)};$('#vImg').onload=()=>Z&&cadreZ();$('#vFin').onclick=fermerImage;addEventListener('resize',()=>Z&&cadreZ())}
 
 /* ---------- choix du mot ---------- */
 function caretAt(x,y){if(document.caretPositionFromPoint){const p=document.caretPositionFromPoint(x,y);if(p)return{node:p.offsetNode,off:p.offset}}if(document.caretRangeFromPoint){const r=document.caretRangeFromPoint(x,y);if(r)return{node:r.startContainer,off:r.startOffset}}}
@@ -122,13 +138,16 @@ function carte(ch){let k=cartes.get(ch);if(k)return k;const w=document.createTre
   N.push({n,s:t.length});t+=n.data.replace(/\s/g,' ')}
  k={t,N,L,M:mots(t)};cartes.set(ch,k);return k}
 function plage(ch,a,b){const{N}=carte(ch),r=document.createRange(),q=p=>{let l=0,h=N.length-1;while(l<h){const m=(l+h+1)>>1;if(N[m].s<=p)l=m;else h=m-1}return N[l]},x=q(a),y=q(Math.max(a,b-1));r.setStart(x.n,Math.min(a-x.s,x.n.length));r.setEnd(y.n,Math.min(b-y.s,y.n.length));return r}
-function motA(x,y,strict){const c=caretAt(x,y);if(!c||c.node.nodeType!==3||!R.ch?.el.contains(c.node))return-1;const k=carte(R.ch.el),e=k.N.find(o=>o.n===c.node);if(!e)return-1;const p=e.s+c.off;
- if(!strict){const i=k.M.findIndex(m=>p<=m.e);return i<0?k.M.length-1:i}
- const i=k.M.findIndex(m=>m.s<=p&&p<=m.e);return i>=0&&[...plage(R.ch.el,k.M[i].s,k.M[i].e).getClientRects()].some(b=>x>=b.left-10&&x<=b.right+10&&y>=b.top-10&&y<=b.bottom+10)?i:-1}
+/* Mot sous le doigt. strict : pile dessus. Sinon le plus proche : entre deux mots, une fin de sélection prend celui d'avant, un début celui d'après.
+   On ne franchit jamais un saut de ligne : après le point final, c'est le dernier mot du paragraphe, pas le premier du suivant. */
+function motA(x,y,strict,fin){const c=caretAt(x,y);if(!c||c.node.nodeType!==3||!R.ch?.el.contains(c.node))return-1;const k=carte(R.ch.el),{M,N,t}=k;let e=N.find(o=>o.n===c.node),p;
+ if(e)p=e.s+c.off;else{if(strict)return-1;e=N.findLast(o=>suit(o.n,c.node));p=e?e.s+e.n.length:0}
+ const i=M.findIndex(m=>p<=m.e);if(strict)return i>=0&&M[i].s<=p&&[...plage(R.ch.el,M[i].s,M[i].e).getClientRects()].some(b=>x>=b.left-10&&x<=b.right+10&&y>=b.top-10&&y<=b.bottom+10)?i:-1;
+ if(i<0)return M.length-1;if(!i||M[i].s<=p)return i;return fin&&!t.slice(M[i-1].e,p).includes('\n')||t.slice(p,M[i].s).includes('\n')?i-1:i}
 /* Appui long : on attrape un mot. Doigt toujours posé, on glisse. On lève : la fiche s'ouvre, ou les poignées si c'est long. */
 function pickAt(x,y){prise=null;const i=motA(x,y,true);if(i<0)return false;finSel();prise={i,a:i,b:i};surligner(prise);navigator.vibrate?.(10);return true}
 const surligner=p=>{const{M}=carte(R.ch.el);hl('pick',[plage(R.ch.el,M[p.a].s,M[p.b].e)],2)};
-function etendre(x,y){const p=prise;if(!p)return;const k=motA(x,y);if(k<0)return;const a=Math.min(p.i,k),b=Math.max(p.i,k);if(a!==p.a||b!==p.b){p.a=a;p.b=b;surligner(p)}}
+function etendre(x,y){const p=prise;if(!p)return;let k=motA(x,y,false,true);if(k>=0&&k<p.i)k=motA(x,y);if(k<0)return;const a=Math.min(p.i,k),b=Math.max(p.i,k);if(a!==p.a||b!==p.b){p.a=a;p.b=b;surligner(p)}}
 function lacher(){const p=prise;prise=null;if(!p)return;const k=carte(R.ch.el),deux=k.t.slice(k.M[p.a].s,k.M[p.b].e).includes('\n');if(p.b-p.a>=LONG||deux)return debutSel(p.a,p.b);ficheMots(p.a,p.b)}
 const infos=()=>({book:R.title,author:R.author,page:R.page+1,chap:R.ch?.title||'',ci:R.chs.indexOf(R.ch)});
 /* Bornes, dans le chapitre, du bloc puis de la phrase qui contiennent la sélection */
@@ -148,7 +167,7 @@ function citation(a,b){const{t,M,L}=carte(R.ch.el),s=M[a].s;let e=M[b].e;e+=t.sl
 function ficheSel(note){const{a,b}=SEL,q=citation(a,b),W=mots(q),p=phraseDe(a,a);cur=fiche({sent:{text:q},W,sel:W.map((_,i)=>i),force:true,quote:q,note,para:p.all.replace(/\s+/g,' ').trim(),...infos()});finSel();openWord()}
 $('#sNote').onclick=()=>ficheSel(true);$('#sTrad').onclick=()=>ficheSel(false);$('#sCop').onclick=()=>{copy(citation(SEL.a,SEL.b));finSel()};$('#sFin').onclick=finSel;
 for(const[h,bout]of[['#hA','a'],['#hB','b']]){const el=$(h);let tT=null,at=null,b=bout;
- const bouge=()=>{const k=motA(at[0],at[1]-34);if(k>=0&&SEL){SEL[b]=k;if(SEL.a>SEL.b){[SEL.a,SEL.b]=[SEL.b,SEL.a];b=b==='a'?'b':'a'}surligner(SEL)}};
+ const bouge=()=>{const k=motA(at[0],at[1]-34,false,b==='b');if(k>=0&&SEL){SEL[b]=k;if(SEL.a>SEL.b){[SEL.a,SEL.b]=[SEL.b,SEL.a];b=b==='a'?'b':'a'}surligner(SEL)}};
  const stop=()=>{clearInterval(tT);tT=null};
  el.onpointerdown=e=>{e.preventDefault();el.setPointerCapture(e.pointerId);b=bout;at=[e.clientX,e.clientY];el.classList.add('pris');$('#selbar').classList.add('loin')};
  el.onpointermove=e=>{if(!at)return;at=[e.clientX,e.clientY];bouge();el.style.left=at[0]-24+'px';el.style.top=at[1]-24+'px';
@@ -246,7 +265,7 @@ function setTab(t){$('#tRev').setAttribute('aria-pressed',t==='rev');$('#tAll').
 $('#tRev').onclick=()=>setTab('rev');$('#tAll').onclick=()=>setTab('all');
 function renderCards(){$('#tAll').textContent=`Toutes (${Store.all('cards').length})`;
  const rv=$('#rev'),c=queue[0];
- if(!c){const next=Store.all('cards').filter(x=>x.due>Date.now()).sort((a,b)=>a.due-b.due)[0];rv.innerHTML=`<div class="empty">${Store.all('cards').length?'Tout est revu pour l’instant.'+(next?'<br>Prochain mot dans '+fmtIvl((next.due-Date.now())/D)+'.':''):'Aucun mot encore.<br>Un appui long sur un mot, en lisant.'}</div>`}
+ if(!c){const next=Store.all('cards').filter(x=>x.due>Date.now()).sort((a,b)=>a.due-b.due)[0];rv.innerHTML=`<div class="empty">${Store.all('cards').length?'Tout est revu pour l’instant.'+(next?'<br>Prochain mot dans '+fmtIvl((next.due-Date.now())/D)+'.':''):'Aucun mot encore.<br>Un appui long sur un mot, en lisant.'}</div>`;if(gramAFaire()){const g=gramSuivant(),b=bouton('Point de grammaire : '+g.t,()=>ouvrirGram(g),'pill solid suite');rv.append(b)}}
  else{rv.innerHTML=`<div class="card"><div class="cmeta"><span class="meta">${queue.length} à revoir · ${esc(c.book)}, p. ${c.page}</span><button class="lnk" id="cDel">Retirer</button></div><div class="lem"><b>${esc(c.lemme)}</b><button class="ic tts" id="cSay" aria-label="Écouter la prononciation américaine"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg></button></div><div class="pron" id="cPron"></div><p class="ctxq" id="cCtx"></p>
   ${shown?`<div class="ans"><div class="meta">${esc(c.nature)}</div>${c.fr?`<div class="frs">${esc(c.fr)}</div>`:''}${c.sens?`<p class="sens">${esc(c.sens)}</p>`:''}${c.def?`<p class="def">${esc(c.def)}</p>`:''}${c.expr?`<p class="expr">${esc(c.expr)}</p>`:''}</div>
   <div class="grades">${['À revoir','Difficile','Bien','Facile'].map((l,g)=>`<button data-g="${g}">${l}<small>${fmtIvl(g===0?0:sched(c,g).ivl)}</small></button>`).join('')}</div>`:`<button class="pill solid" id="show" style="margin-top:auto;align-self:flex-start">Voir la traduction</button>`}</div>`;
@@ -273,22 +292,23 @@ addEventListener('keydown',e=>{if(e.key==='Escape')closeSheets()});
 $('#tocB').onclick=()=>{const ch=[...R.chs].reverse().find(c=>c.page<=R.page);$('#tocL').innerHTML=R.chs.map((c,i)=>`<a data-i="${i}" class="${c===ch?'cur':''}">${esc(c.title)}<span>${c.page+1}</span></a>`).join('');openSheet('tc')};
 $('#tocL').addEventListener('click',e=>{const a=e.target.closest('[data-i]');if(!a)return;closeSheets();go(R.chs[+a.dataset.i].page)});
 function syncSet(){$('#sSize').value=S.size;$('#oSize').textContent=S.size+' px';$('#sLh').value=S.lh;$('#oLh').textContent=(+S.lh).toFixed(2);$('#sMg').value=S.margin;$('#oMg').textContent=S.margin+' px';
- $$('[data-font]').forEach(b=>b.classList.toggle('on',b.dataset.font===S.font));$('#sAuto').checked=S.auto;$('#sOr').checked=S.or;$('#sEveil').checked=S.eveil;$('#sNotes').checked=S.notes;$('#sVault').value=S.vault;$('#sPath').value=S.path;document.body.classList.toggle('notes',!!S.notes)}
+ $$('[data-font]').forEach(b=>b.classList.toggle('on',b.dataset.font===S.font));$('#sAuto').checked=S.auto;$('#sOr').checked=S.or;$('#sGram').checked=S.gram;$('#sEveil').checked=S.eveil;$('#sNotes').checked=S.notes;$('#sVault').value=S.vault;$('#sPath').value=S.path;document.body.classList.toggle('notes',!!S.notes)}
 $('#setB').onclick=()=>{syncSet();openSheet('st')};
 let reT;function setS(k,v){S[k]=v;LS.set('set',S);syncSet();if(['size','lh','margin','font'].includes(k)&&R.id){clearTimeout(reT);const fr=pos(R.id);reT=setTimeout(()=>layout(fr),120)}}
 $('#sSize').oninput=e=>setS('size',+e.target.value);$('#sLh').oninput=e=>setS('lh',+e.target.value);$('#sMg').oninput=e=>setS('margin',+e.target.value);
 $$('[data-font]').forEach(b=>b.onclick=()=>setS('font',b.dataset.font));
 $('#sEveil').onchange=e=>{setS('eveil',e.target.checked);veiller()};
+$('#sGram').onchange=e=>setS('gram',e.target.checked);
 $('#sOr').onchange=e=>setS('or',e.target.checked);
 $('#sAuto').onchange=e=>setS('auto',e.target.checked);$('#sNotes').onchange=e=>{setS('notes',e.target.checked);renderHome()};
 $('#sVault').onchange=e=>setS('vault',e.target.value.trim());$('#sPath').onchange=e=>setS('path',e.target.value.trim()||'Lectures/{titre}');
 
 /* ---------- sauvegarde ---------- */
-$('#bkSave').onclick=()=>save('prisme-sauvegarde.json',JSON.stringify({prisme:1,cards:Store.all('cards'),notes:Store.all('notes')},null,1));
+$('#bkSave').onclick=()=>save('prisme-sauvegarde.json',JSON.stringify({prisme:1,cards:Store.all('cards'),notes:Store.all('notes'),gram:Gr()},null,1));
 function lireCsv(t){const L=[];let r=[''],q=false;t=t.replace(/^\ufeff/,'');for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){r[r.length-1]+='"';i++}else q=false}else r[r.length-1]+=c}else if(c==='"')q=true;else if(c===';')r.push('');else if(c==='\n'){L.push(r);r=['']}else if(c!=='\r')r[r.length-1]+=c}if(r.length>1)L.push(r);return L}
 $('#bkLoad').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const t=await f.text();let cards=[],notes=[];
   if(/\.csv$/i.test(f.name)){const[h,...rows]=lireCsv(t),ix=n=>h.indexOf(n);if(ix('mot')<0)throw 0;cards=rows.map(r=>{const g=n=>r[ix(n)]||'';return{id:uid(),word:g('mot'),lemme:g('mot'),us:g('prononciation US'),fr:g('traduction'),def:g('définition'),nature:'',ctx:g('phrase'),ws:-1,we:-1,book:g('livre'),page:+g('page')||1,created:Date.now(),due:Date.now(),ivl:0,ease:2.5,reps:0}})}
-  else{const d=JSON.parse(t);if(!d.prisme)throw 0;cards=d.cards||[];notes=d.notes||[]}
+  else{const d=JSON.parse(t);if(!d.prisme)throw 0;cards=d.cards||[];notes=d.notes||[];if(d.gram?.p){const g=Gr();for(const[k,v]of Object.entries(d.gram.p))if(GRAM.some(x=>x.id===k)&&!g.p[k])g.p[k]={k:+v.k||0,ok:+v.ok||0,due:+v.due||0};LS.set('gram',g)}}
   let n=0;const ok=o=>o&&typeof o.id==='string';for(const c of cards.filter(ok))if(c.lemme&&!Store.all('cards').some(x=>x.id===c.id||norm(x.lemme)===norm(c.lemme))){await Store.put('cards',c);n++}
   for(const o of notes.filter(ok))if(!Store.all('notes').some(x=>x.id===o.id))await Store.put('notes',o);closeSheets();renderHome();toast(n+' mot'+(n>1?'s':'')+' restauré'+(n>1?'s':''))}catch(err){toast('Ce fichier n’est pas une sauvegarde de Prisme')}};
 
@@ -296,7 +316,7 @@ $('#bkLoad').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!
 syncSet();renderHome();
 (async()=>{ // livre reçu par le menu Partager d'Android
  if(location.search.includes('recu')){history.replaceState(null,'','./');try{const c=await caches.open('prisme-recu'),r=await c.match('livre');if(r){const b=await r.blob();await c.delete('livre');return importBook(b)}}catch(e){}}
- if(dueCards().length)openCards('rev')})();
+ if(dueCards().length)openCards('rev');else if(gramAFaire()&&LS.get('last'))ouvrirGram(gramSuivant())})();
 (async()=>{ // couvertures des livres importés avant cette version
  for(const b of LS.get('books',[]).filter(b=>b.couv==null)){let v='';try{const r=await IDB.get(b.id);if(r?.data)v=await vignette(await parseEpub(r.data))}catch(e){}
   LS.set('books',LS.get('books',[]).map(x=>x.id===b.id?{...x,couv:v}:x));if(v&&$('#home').classList.contains('on'))renderHome()}})();

@@ -10,6 +10,7 @@ Une liseuse ePub pour progresser en anglais en lisant. Elle s'installe sur le t�
 - [x] Signet spectral : un trait de 3 × 20 px descend la marge gauche, du violet au rouge
 - [x] Couverture du livre dans la bibliothèque
 - [x] Liens du livre : une note de bas de page s'ouvre en fiche, un renvoi emmène à la page, avec retour
+- [x] Illustrations en plein écran, avec zoom
 - [x] Page actuelle / total, sommaire, reprise là où l'on s'est arrêté
 - [x] Menu discret « Aa » : taille, interligne, marges, police
 - [x] Écran gardé allumé pendant la lecture (réglable ; relâché après 10 min sans toucher)
@@ -30,6 +31,10 @@ Une liseuse ePub pour progresser en anglais en lisant. Elle s'installe sur le t�
 - [x] À l'ouverture, révision des mots en cours (répétition espacée)
 - [x] Retirer un mot pendant la révision ou depuis la liste
 - [x] Export CSV, sauvegarde et restauration
+
+### Grammaire
+- [x] Un point par jour de lecture, après la révision des mots : règle, exemples, exercices (contenu original)
+- [x] Exemples repérés dans les phrases déjà lues, retour espacé des points vus
 
 ### Noter (en option)
 - [x] Sélection à deux poignées, à travers paragraphes, puces et pages d'un chapitre
@@ -54,6 +59,7 @@ Une liseuse ePub pour progresser en anglais en lisant. Elle s'installe sur le t�
 | `js/epub.js` | lecture des ePub |
 | `js/dico.js` | dictionnaire, accent tonique, traduction, voix |
 | `js/notes.js` | carnet, étiquettes, exports, Obsidian |
+| `js/grammaire.js` | points de grammaire et exercices |
 | `js/app.js` | écrans, lecture, révision, notes |
 | `sw.js` | hors ligne et partage ; changer `VERSION` à chaque livraison |
 

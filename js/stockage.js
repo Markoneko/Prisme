@@ -2,7 +2,7 @@
 /* Outils communs, réglages, mots et notes (localStorage), livres (IndexedDB) */
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const LS={get(k,d){try{const v=localStorage.getItem('prisme.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('prisme.'+k,JSON.stringify(v))}catch(e){}}};
-const S=Object.assign({size:19,lh:1.6,margin:24,font:'rd',auto:true,or:true,eveil:true,notes:false,vault:'',path:'Lectures/{titre}'},LS.get('set',{}));
+const S=Object.assign({size:19,lh:1.6,margin:24,font:'rd',auto:true,or:true,gram:true,eveil:true,notes:false,vault:'',path:'Lectures/{titre}'},LS.get('set',{}));
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 let tT;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('on'),1800)}

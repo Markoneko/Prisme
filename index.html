@@ -10,7 +10,7 @@
 <link rel="icon" href="icones/prisme.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icones/photon-180.png"><link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Cormorant+SC:wght@600&family=Karla:wght@400;500&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&display=swap">
-<link rel="stylesheet" href="css/prisme.css?v=11">
+<link rel="stylesheet" href="css/prisme.css?v=12">
 </head>
 <body>
 
@@ -26,6 +26,7 @@
  <div class="foot">
   <label class="pill" style="display:inline-flex;align-items:center;min-height:44px;cursor:pointer">Importer un ePub<input id="file" type="file" accept=".epub,application/epub+zip" hidden></label>
   <button class="lnk notes-only" id="goNotes">Notes</button>
+  <button class="lnk" id="goGram">Grammaire</button>
   <button class="lnk" id="goPrefs">Préférences</button>
  </div>
 </div>
@@ -60,6 +61,13 @@
 </div>
 </section>
 
+<section id="gram" class="view">
+<div class="wrap">
+ <div class="bar"><button class="ic" data-home aria-label="Retour"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="gTitre">Grammaire</h2><button class="lnk" id="gTous">Tous les points</button></div>
+ <div id="gBox"></div>
+</div>
+</section>
+
 <section id="notes" class="view">
 <div class="wrap">
  <div class="bar"><button class="ic" data-home aria-label="Retour"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="nTitre">Notes</h2><button class="lnk" id="nTous">Tous les livres</button></div>
@@ -69,6 +77,8 @@
  <div class="foot" id="nExp"><button class="lnk" id="mdAll">Exporter en Markdown</button><button class="lnk" id="csvN">Exporter en CSV</button></div>
 </div>
 </section>
+
+<div id="vue" class="hide" role="dialog" aria-label="Illustration"><img id="vImg" alt=""><button class="ic" id="vFin" aria-label="Fermer l’illustration"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 
 <div id="scrim"></div>
 
@@ -107,6 +117,7 @@
  <div class="wh"><h2 style="font-size:30px">Préférences</h2><button class="ic" data-close aria-label="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
  <label class="ck"><input type="checkbox" id="sAuto"> Ajouter chaque mot traduit à mes mots</label>
  <label class="ck"><input type="checkbox" id="sOr"> Dorer mes mots dans le texte</label>
+ <label class="ck"><input type="checkbox" id="sGram"> Un point de grammaire par jour de lecture</label>
  <label class="ck"><input type="checkbox" id="sEveil"> Garder l’écran allumé en lisant</label>
  <label class="ck"><input type="checkbox" id="sNotes"> Prise de notes et citations</label>
  <div class="fld"><span class="muted">Tes mots et tes notes restent sur ce téléphone. Pense à les sauvegarder de temps en temps.</span></div>
@@ -115,7 +126,7 @@
   <div class="fld"><label for="sVault">Coffre Obsidian</label><input type="text" id="sVault" placeholder="Nom du coffre (vide : le dernier ouvert)"></div>
   <div class="fld"><label for="sPath">Note de destination</label><input type="text" id="sPath"><span class="muted">{titre} est remplacé par le titre du livre ; la citation s’ajoute à la fin.</span></div>
  </div>
- <p class="src">Prisme v11</p>
+ <p class="src">Prisme v12</p>
 </div>
 
 
@@ -124,11 +135,12 @@
 </div>
 <div id="toast"></div>
 
-<script src="vendor/jszip.min.js?v=11"></script>
-<script src="js/stockage.js?v=11"></script>
-<script src="js/epub.js?v=11"></script>
-<script src="js/dico.js?v=11"></script>
-<script src="js/notes.js?v=11"></script>
-<script src="js/app.js?v=11"></script>
+<script src="vendor/jszip.min.js?v=12"></script>
+<script src="js/stockage.js?v=12"></script>
+<script src="js/epub.js?v=12"></script>
+<script src="js/dico.js?v=12"></script>
+<script src="js/notes.js?v=12"></script>
+<script src="js/grammaire.js?v=12"></script>
+<script src="js/app.js?v=12"></script>
 </body>
 </html>
