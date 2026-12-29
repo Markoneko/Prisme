@@ -1,6 +1,6 @@
 /* Une version s'installe en entier ou pas du tout, puis sert depuis le téléphone : jamais de mélange, et tout marche hors ligne.
    À chaque livraison, changer N ici, data-v, les ?v= et le numéro affiché dans index.html, et la vérification de js/stockage.js. */
-const N='13',VERSION='prisme-v'+N,DICO='prisme-dico',V='?v='+N;
+const N='14',VERSION='prisme-v'+N,DICO='prisme-dico',V='?v='+N;
 const APPLI=['./','css/prisme.css'+V,'js/stockage.js'+V,'js/epub.js'+V,'js/dico.js'+V,'js/notes.js'+V,'js/grammaire.js'+V,'js/app.js'+V,'vendor/jszip.min.js'+V,'manifest.webmanifest','icones/photon-180.png','icones/prisme.svg','icones/cartes.svg'];
 self.addEventListener('install',e=>e.waitUntil((async()=>{const L=await Promise.all(APPLI.map(async u=>{const r=await fetch(u,{cache:'reload'});if(!r.ok)throw new Error(u);return[u,r]}));
  const page=await L[0][1].clone().text(),st=await L[2][1].clone().text();if(!page.includes('data-v="'+N+'"')||!st.includes("!=='"+N+"'"))throw new Error('version incomplète, nouvel essai plus tard');

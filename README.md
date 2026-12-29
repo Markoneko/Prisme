@@ -14,6 +14,7 @@ Une liseuse ePub pour progresser en anglais en lisant. Elle s'installe sur le t�
 - [x] Page actuelle / total, sommaire, reprise là où l'on s'est arrêté
 - [x] Menu discret « Aa » : taille, interligne, marges, police
 - [x] Écran gardé allumé pendant la lecture (réglable ; relâché après 10 min sans toucher)
+- [x] Six fonds de page et contraste du texte réglable
 - [x] Mode clair et mode sombre, selon le téléphone
 
 ### Comprendre

@@ -52,6 +52,11 @@ async function openBook(id){ld(true,'Ouverture…');
   R={id,title:meta.title,author:meta.author,chs:bk.chs,page:0,total:1,step:1,ids:new Map([...flow.querySelectorAll('[data-id]')].map(e=>[e.dataset.id,e]))};finRetour();$('#bkT').textContent=meta.title;
   view('rd');await document.fonts?.ready;layout(pos(id));LS.set('last',id)}
  catch(e){showErr('Impossible d’ouvrir ce livre.')}ld(false)}
+/* ---------- fond de page et contraste ---------- */
+const TONS=[['auto','Auto'],['jour','Jour','#F7F9F6','#1B2340'],['papier','Papier','#EDE3CC','#2B2620'],['nuit','Nuit','#090F26','#E9E3CC'],['doux','Doux','#14161C','#D6C89E'],['noir','Noir','#000000','#CFC29C']];
+function teinte(){const t=TONS.find(t=>t[0]===S.ton)||TONS[0],e=$('#rd').style;for(const p of['--page','--txt','color-scheme'])e.removeProperty(p);if(t[2]){e.setProperty('--page',t[2]);e.setProperty('--txt',t[3]);e.colorScheme=/jour|papier/.test(t[0])?'light':'dark'}e.setProperty('--ct',S.ct+'%');
+ $('#sCt').value=S.ct;$('#oCt').textContent=S.ct+' %';for(const b of $$('#tons button'))b.setAttribute('aria-pressed',b.dataset.ton===t[0])}
+for(const[id,n,f,x]of TONS){const b=document.createElement('button');b.dataset.ton=id;const p=document.createElement('span');p.textContent='Aa';if(f){p.style.background=f;p.style.color=x}b.append(p,n);b.onclick=()=>setS('ton',id);$('#tons').append(b)}
 function applyStyle(){flow.style.fontSize=S.size+'px';flow.style.lineHeight=S.lh;flow.classList.toggle('sans',S.font==='sans');document.body.classList.toggle('notes',!!S.notes)}
 function layout(frac){if(!R.id)return;applyStyle();const W=stage.clientWidth,H=stage.clientHeight,m=S.margin,cw=W-2*m;
  Object.assign(flow.style,{left:m+'px',width:cw+'px',height:(H-36)+'px',columnWidth:cw+'px',columnGap:2*m+'px',transition:'none',transform:'none'});
@@ -285,16 +290,17 @@ $('#csv').onclick=()=>save('prisme-mots.csv','\ufeff'+csv());$('#csvCp').onclick
 $('#goRev').onclick=()=>openCards('rev');$('#goAll').onclick=()=>openCards(dueCards().length?'rev':'all');
 
 /* ---------- feuilles ---------- */
-function openSheet(id){$$('.sheet').forEach(s=>s.classList.toggle('on',s.id===id));$('#scrim').classList.add('on');toggleTop(false)}
+function openSheet(id){$$('.sheet').forEach(s=>s.classList.toggle('on',s.id===id));$('#scrim').classList.add('on');$('#scrim').classList.toggle('clair',id==='st');toggleTop(false)}
 function closeSheets(){$$('.sheet').forEach(s=>s.classList.remove('on'));$('#scrim').classList.remove('on');clearHl();cur=null;dorer()}
 $('#scrim').onclick=closeSheets;$$('[data-close]').forEach(b=>b.onclick=closeSheets);
 addEventListener('keydown',e=>{if(e.key==='Escape')closeSheets()});
 $('#tocB').onclick=()=>{const ch=[...R.chs].reverse().find(c=>c.page<=R.page);$('#tocL').innerHTML=R.chs.map((c,i)=>`<a data-i="${i}" class="${c===ch?'cur':''}">${esc(c.title)}<span>${c.page+1}</span></a>`).join('');openSheet('tc')};
 $('#tocL').addEventListener('click',e=>{const a=e.target.closest('[data-i]');if(!a)return;closeSheets();go(R.chs[+a.dataset.i].page)});
-function syncSet(){$('#sSize').value=S.size;$('#oSize').textContent=S.size+' px';$('#sLh').value=S.lh;$('#oLh').textContent=(+S.lh).toFixed(2);$('#sMg').value=S.margin;$('#oMg').textContent=S.margin+' px';
+function syncSet(){teinte();$('#sSize').value=S.size;$('#oSize').textContent=S.size+' px';$('#sLh').value=S.lh;$('#oLh').textContent=(+S.lh).toFixed(2);$('#sMg').value=S.margin;$('#oMg').textContent=S.margin+' px';
  $$('[data-font]').forEach(b=>b.classList.toggle('on',b.dataset.font===S.font));$('#sAuto').checked=S.auto;$('#sOr').checked=S.or;$('#sGram').checked=S.gram;$('#sEveil').checked=S.eveil;$('#sNotes').checked=S.notes;$('#sVault').value=S.vault;$('#sPath').value=S.path;document.body.classList.toggle('notes',!!S.notes)}
 $('#setB').onclick=()=>{syncSet();openSheet('st')};
 let reT;function setS(k,v){S[k]=v;LS.set('set',S);syncSet();if(['size','lh','margin','font'].includes(k)&&R.id){clearTimeout(reT);const fr=pos(R.id);reT=setTimeout(()=>layout(fr),120)}}
+$('#sCt').oninput=e=>setS('ct',+e.target.value);
 $('#sSize').oninput=e=>setS('size',+e.target.value);$('#sLh').oninput=e=>setS('lh',+e.target.value);$('#sMg').oninput=e=>setS('margin',+e.target.value);
 $$('[data-font]').forEach(b=>b.onclick=()=>setS('font',b.dataset.font));
 $('#sEveil').onchange=e=>{setS('eveil',e.target.checked);veiller()};
