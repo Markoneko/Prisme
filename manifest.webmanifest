@@ -1,4 +1,4 @@
 {"name":"Prisme","short_name":"Prisme","description":"Lire en anglais et progresser","lang":"fr","id":"./","start_url":"./","scope":"./","display":"standalone","background_color":"#090F26","theme_color":"#090F26",
-"icons":[{"src":"icones/photon-192.png","sizes":"192x192","type":"image/png"},{"src":"icones/photon-512.png","sizes":"512x512","type":"image/png"},{"src":"icones/photon-masque-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}],
+"icons":[{"src":"icones/photon-192.png","sizes":"192x192","type":"image/png"},{"src":"icones/photon-512.png","sizes":"512x512","type":"image/png"},{"src":"icones/photon-masque-334.png","sizes":"334x334","type":"image/png","purpose":"maskable"},{"src":"icones/nuit-1024.png","sizes":"1024x1024","type":"image/png","purpose":"maskable"}],
 "shortcuts":[{"name":"Mots","url":"./?mots","icons":[{"src":"icones/photon-192.png","sizes":"192x192"}]},{"name":"Grammaire","url":"./?gram","icons":[{"src":"icones/photon-192.png","sizes":"192x192"}]}],
 "share_target":{"action":"./recevoir","method":"POST","enctype":"multipart/form-data","params":{"files":[{"name":"livre","accept":["application/epub+zip",".epub"]}]}}}

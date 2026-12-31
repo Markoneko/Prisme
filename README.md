@@ -19,6 +19,7 @@ Une liseuse ePub pour progresser en anglais en lisant. Elle s'installe sur le t�
 - [x] Titres reconnus même sans vraies balises
 - [x] Point de grammaire du jour, à l'accueil et après la révision
 - [x] Ouverture animée, et choix du premier écran (mots, grammaire, bibliothèque)
+- [x] Marque-page en touchant le coin en haut à droite
 - [x] Mode clair et mode sombre, selon le téléphone
 
 ### Comprendre

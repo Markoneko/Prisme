@@ -20,7 +20,7 @@ function renderHome(){
 }
 $('#home').addEventListener('click',async e=>{const o=e.target.closest('[data-open]');if(o)return openBook(o.dataset.open);const d=e.target.closest('[data-del]');if(!d)return;
  if(d.dataset.sure!=='1'){d.dataset.sure='1';d.style.color='#ff9a8f';toast('Touche encore pour retirer ce livre');setTimeout(()=>{d.dataset.sure='';d.style.color=''},3000);return}
- const id=d.dataset.del;LS.set('books',LS.get('books',[]).filter(b=>b.id!==id));try{await IDB.del(id)}catch(e){}renderHome()});
+ const id=d.dataset.del;LS.set('books',LS.get('books',[]).filter(b=>b.id!==id));try{localStorage.removeItem('prisme.mq.'+id);await IDB.del(id)}catch(e){}renderHome()});
 function showErr(m){const e=$('#err');e.textContent=m;e.classList.toggle('hide',!m)}
 async function importBook(f){showErr('');ld(true,'Import…');
  try{const buf=await f.arrayBuffer();const ep=await parseEpub(buf);const id=uid();await IDB.put({id,data:buf});
@@ -63,12 +63,23 @@ function layout(frac){if(!R.id)return;applyStyle();const W=stage.clientWidth,H=s
  Object.assign(flow.style,{left:m+'px',width:cw+'px',height:(H-36)+'px',columnWidth:cw+'px',columnGap:2*m+'px',transition:'none',transform:'none'});
  R.ch=null;flow.classList.remove('un'); // tout le livre, le temps de compter les pages
  R.step=W;const fl=flow.getBoundingClientRect().left,col=el=>Math.max(0,Math.floor((el.getBoundingClientRect().left-fl+4)/W));
- R.total=col($('#end'))+1;R.chs.forEach(c=>c.page=col(c.el));R.toc.forEach(e=>e.page=col(e.el));flow.classList.add('un');go(Math.round(frac*(R.total-1)),true)}
+ R.total=col($('#end'))+1;R.chs.forEach(c=>c.page=col(c.el));R.toc.forEach(e=>e.page=col(e.el));R.mq=pageMarque(col);flow.classList.add('un');go(Math.round(frac*(R.total-1)),true)}
 function go(p,instant){if(!R.id)return;p=Math.max(0,Math.min(R.total-1,p));R.page=p;
  // Un seul chapitre affiché à la fois : c'est ce qui rend le tournage rapide sur un long livre
  const ch=R.chs.findLast(c=>c.page<=p)||R.chs[0];if(ch!==R.ch){R.ch?.el.classList.remove('vu');ch.el.classList.add('vu');R.ch=ch;instant=true;setTimeout(dorer)}
  flow.style.transition=instant?'none':'';flow.style.transform=`translateX(${-(p-ch.page)*R.step}px)`;
- $('#pg').textContent=`${p+1} / ${R.total}`;if(R.retour!=null&&R.tours++>8)finRetour();const f=R.total>1?p/(R.total-1):1;LS.set('pos.'+R.id,f);marker(f);clearHl();if(SEL){if(SEL.ch&&SEL.ch!==ch)finSel();else{SEL.ch=ch;placer();setTimeout(placer,130)}}}
+ $('#pg').textContent=`${p+1} / ${R.total}`;voirMarque();if(R.retour!=null&&R.tours++>8)finRetour();const f=R.total>1?p/(R.total-1):1;LS.set('pos.'+R.id,f);marker(f);clearHl();if(SEL){if(SEL.ch&&SEL.ch!==ch)finSel();else{SEL.ch=ch;placer();setTimeout(placer,130)}}}
+/* ---------- marque-page : un par livre, posé en touchant le coin en haut à droite ----------
+   On retient le premier mot de la page, pour le retrouver même si la taille du texte change. */
+function pageMarque(col){const m=LS.get('mq.'+R.id);if(!m)return null;const c=R.chs[m.c];if(m.n!==R.chs.length||!c)return Math.round(m.f*(R.total-1));
+ const w=m.o>=0&&carte(c.el).M[m.o];return w?col(plage(c.el,w.s,w.e)):Math.min(R.total-1,c.page+m.d)}
+function marquer(){if(R.mq===R.page){R.mq=null;try{localStorage.removeItem('prisme.mq.'+R.id)}catch(e){}voirMarque();return toast('Marque-page retiré')}
+ const c=R.ch,{M}=carte(c.el),x0=flow.getBoundingClientRect().left,pg=i=>{const b=plage(c.el,M[i].s,M[i].e).getClientRects()[0];return c.page+Math.floor(((b?.left??x0)-x0+4)/R.step)};
+ let a=0,z=M.length;while(a<z){const k=(a+z)>>1;if(pg(k)<R.page)a=k+1;else z=k}const deja=R.mq!=null;
+ LS.set('mq.'+R.id,{c:R.chs.indexOf(c),n:R.chs.length,o:a<M.length&&pg(a)===R.page?a:-1,d:R.page-c.page,f:R.total>1?R.page/(R.total-1):0});R.mq=R.page;voirMarque();toast(deja?'Marque-page déplacé ici':'Marque-page posé')}
+function voirMarque(){const b=$('#mq'),m=R.mq;b.classList.toggle('hide',m==null);$('#ruban').classList.toggle('hide',m!==R.page);if(m==null)return;b.querySelector('span').textContent=m+1;b.classList.toggle('ici',m===R.page);b.setAttribute('aria-label',m===R.page?'Marque-page, sur cette page':'Aller au marque-page, page '+(m+1))}
+const retourVers=de=>{R.retour=de;R.tours=0;$('#ret').textContent='↩ p. '+(de+1);$('#ret').classList.remove('hide')};
+$('#mq').onclick=()=>{const de=R.page;if(R.mq==null||R.mq===de)return;finSel();go(R.mq,true);retourVers(de)};
 function marker(f){const top=stage.offsetTop,h=stage.clientHeight-20,hue=270*(1-f),m=$('#mk');m.style.top=(top+f*h)+'px';m.style.background=`hsl(${hue.toFixed(0)} ${hue>45&&hue<190?'75%':'85%'} ${hue>45&&hue<170?'46%':'58%'})`}
 function toggleTop(on){$('#top').classList.toggle('on',on)}
 $('#back').onclick=()=>{R.id=null;view('home')};
@@ -98,7 +109,7 @@ function suivre(l){if(l.dataset.web){window.open(l.dataset.web,'_blank','noopene
 $('#nbTxt').onclick=e=>{const l=e.target.closest('[data-web]');if(l)window.open(l.dataset.web,'_blank','noopener')};
 /* Page d'un élément ou d'une plage : on affiche son chapitre, puis on mesure */
 function pageDe(o){const el=o.startContainer||o,ch=R.chs.find(c=>c.el.contains(el));if(!ch)return null;go(ch.page,true);const b=o.getClientRects()[0]||o.getBoundingClientRect();return ch.page+Math.max(0,Math.floor((b.left-flow.getBoundingClientRect().left+4)/R.step))}
-function saut(o){const de=R.page,p=pageDe(o);if(p==null)return;go(p,true);eclair(o);if(p!==de){R.retour=de;R.tours=0;$('#ret').textContent='↩ p. '+(de+1);$('#ret').classList.remove('hide')}}
+function saut(o){const de=R.page,p=pageDe(o);if(p==null)return;go(p,true);eclair(o);if(p!==de)retourVers(de)}
 /* Montre où l'on arrive, même si c'est sur la page déjà ouverte */
 function eclair(o){const r=o.startContainer?o:document.createRange();if(r!==o)r.selectNodeContents(o.textContent.trim()?o:o.closest('p,li,td')||o.nextElementSibling||o);hl('pick',[r],2);setTimeout(()=>{if(!prise&&!SEL&&!cur)clearHl()},1300)}
 function finRetour(){R.retour=null;$('#ret').classList.add('hide')}
@@ -108,7 +119,7 @@ stage.addEventListener('pointerdown',e=>{if($('#top').classList.contains('on')){
 stage.addEventListener('pointermove',e=>{if(!pd)return;if(pd.long)etendre(e.clientX,e.clientY);else if(Math.hypot(e.clientX-pd.x,e.clientY-pd.y)>14)clearTimeout(lpT)});
 stage.addEventListener('pointerup',e=>{clearTimeout(lpT);if(!pd)return;const d=pd;pd=null;if(d.long)return lacher();const dx=e.clientX-d.x,dy=e.clientY-d.y;
  if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy))return go(R.page+(dx<0?1:-1));if(Math.hypot(dx,dy)>28)return;
- if(d.lien)return suivre(d.lien);if(d.img)return ouvrirImage(d.img);const W=stage.clientWidth;if(SEL&&e.clientX>W*.3&&e.clientX<W*.7)return finSel();if(e.clientX<W*.3)go(R.page-1);else if(e.clientX>W*.7)go(R.page+1);else toggleTop(true)});
+ if(d.lien)return suivre(d.lien);if(!SEL&&d.x>stage.clientWidth-60&&d.y-stage.getBoundingClientRect().top<60)return marquer();if(d.img)return ouvrirImage(d.img);const W=stage.clientWidth;if(SEL&&e.clientX>W*.3&&e.clientX<W*.7)return finSel();if(e.clientX<W*.3)go(R.page-1);else if(e.clientX>W*.7)go(R.page+1);else toggleTop(true)});
 stage.addEventListener('pointercancel',()=>{clearTimeout(lpT);pd=null;prise=null;clearHl()});
 stage.addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('keydown',e=>{if(Z){if(e.key==='Escape')fermerImage();return}if(!$('#rd').classList.contains('on')||document.querySelector('.sheet.on'))return;if(e.key==='ArrowRight'||e.key===' ')go(R.page+1);if(e.key==='ArrowLeft')go(R.page-1)});
