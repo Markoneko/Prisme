@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr" data-v="14">
+<html lang="fr" data-v="15">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -10,7 +10,7 @@
 <link rel="icon" href="icones/prisme.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icones/photon-180.png"><link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Cormorant+SC:wght@600&family=Karla:wght@400;500&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&display=swap">
-<link rel="stylesheet" href="css/prisme.css?v=14">
+<link rel="stylesheet" href="css/prisme.css?v=15">
 </head>
 <body>
 
@@ -19,6 +19,7 @@
  <div class="mark"><img src="icones/prisme.svg" alt=""><h1>Prisme</h1><button id="goAll" aria-label="Mes cartes"><img src="icones/cartes.svg" alt=""></button></div>
  <div class="veil"></div>
  <div id="revBox" class="revq hide"><div><p class="cue">Mots en cours d’apprentissage</p><b id="dueN">0</b> <span class="smp">à revoir aujourd’hui</span></div><button class="pill solid" id="goRev">Réviser</button></div>
+ <div id="gramBox" class="revq hide"><div><p class="cue">Point de grammaire du jour</p><span id="gjT"></span></div><button class="pill" id="goPoint">Voir</button></div>
  <div id="resBox"></div>
  <h3 class="sec">Bibliothèque</h3>
  <div id="books"></div>
@@ -128,7 +129,7 @@
   <div class="fld"><label for="sVault">Coffre Obsidian</label><input type="text" id="sVault" placeholder="Nom du coffre (vide : le dernier ouvert)"></div>
   <div class="fld"><label for="sPath">Note de destination</label><input type="text" id="sPath"><span class="muted">{titre} est remplacé par le titre du livre ; la citation s’ajoute à la fin.</span></div>
  </div>
- <p class="src">Prisme v14</p>
+ <p class="src">Prisme v15</p>
 </div>
 
 
@@ -142,12 +143,12 @@ function alerteMaj(){if(document.getElementById('maj'))return;const d=document.c
  d.innerHTML='<div>Prisme n’a pas fini de se mettre à jour.<br>Rien n’est effacé : tes livres, tes mots et tes notes sont toujours sur ce téléphone.</div>';const b=document.createElement('button');b.textContent='Réessayer';b.style.cssText='justify-self:center;border:1px solid;border-radius:99px;padding:10px 24px;min-height:44px;background:none;color:inherit;font:inherit';b.onclick=()=>location.reload();d.append(b);document.body.append(d)}
 addEventListener('error',e=>{if(!window.pret&&(e.error||e.target?.tagName==='SCRIPT'))alerteMaj()},true);
 </script>
-<script src="vendor/jszip.min.js?v=14"></script>
-<script src="js/stockage.js?v=14"></script>
-<script src="js/epub.js?v=14"></script>
-<script src="js/dico.js?v=14"></script>
-<script src="js/notes.js?v=14"></script>
-<script src="js/grammaire.js?v=14"></script>
-<script src="js/app.js?v=14"></script>
+<script src="vendor/jszip.min.js?v=15"></script>
+<script src="js/stockage.js?v=15"></script>
+<script src="js/epub.js?v=15"></script>
+<script src="js/dico.js?v=15"></script>
+<script src="js/notes.js?v=15"></script>
+<script src="js/grammaire.js?v=15"></script>
+<script src="js/app.js?v=15"></script>
 </body>
 </html>

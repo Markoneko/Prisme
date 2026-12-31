@@ -5,7 +5,7 @@ const books=()=>[...LS.get('books',[]),SAMPLE];
 
 function buildSample(){const frag=document.createDocumentFragment(),chs=[];
  for(const[t,ps]of ALICE){const sec=document.createElement('section');sec.className='ch';const h=document.createElement('h2');h.textContent=t;sec.append(h);for(const p of ps){const e=document.createElement('p');e.textContent=p;sec.append(e)}chs.push({el:sec,title:t});frag.append(sec)}
- return{frag,chs}}
+ return{frag,chs,toc:chs.map(c=>({t:c.title,n:0,el:c.el}))}}
 
 /* ---------- accueil ---------- */
 const pos=id=>LS.get('pos.'+id,0);
@@ -13,6 +13,7 @@ function dueCards(){const n=Date.now();return Store.all('cards').filter(c=>(c.du
 const couv=b=>/^data:image\/jpeg;base64,/.test(b.couv||'')?`<img class="couv" src="${esc(b.couv)}" alt="">`:'';
 function renderHome(){
  const due=dueCards().length;$('#dueN').textContent=due;$('#revBox').classList.toggle('hide',!due);
+ const gj=gramAFaire()&&gramSuivant();$('#gramBox').classList.toggle('hide',!gj);if(gj)$('#gjT').textContent=gj.t;
  const last=books().find(b=>b.id===LS.get('last'));
  $('#resBox').innerHTML=last?`<button class="resume" data-open="${esc(last.id)}">${couv(last)}<span class="tx"><span class="cue">Reprendre</span><b>${esc(last.title)}</b><span>${esc(last.author)} · ${Math.round(pos(last.id)*100)} %</span></span></button>`:'';
  $('#books').innerHTML=books().map(b=>{const p=Math.round(pos(b.id)*100);return`<div class="bk"><button class="open" data-open="${esc(b.id)}">${couv(b)}<span class="tx"><span class="t">${esc(b.title)}</span><span class="a">${esc(b.author)}${b.sample?' · <span class="smp">extrait d’exemple</span>':''}</span><span class="prog"><i style="width:${p}%"></i></span></span></button>${b.sample?'<span></span>':`<button class="ic" data-del="${esc(b.id)}" aria-label="Retirer ce livre"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`}</div>`}).join('');
@@ -49,7 +50,7 @@ async function openBook(id){ld(true,'Ouverture…');
   if(id==='alice')bk=buildSample();else{const rec=await IDB.get(id);if(!rec)throw 0;const ep=await parseEpub(rec.data);langue=ep.lang;bk=await build(ep,(i,n)=>$('#ldTxt').textContent=`Mise en page… ${Math.round(i/n*100)} %`)}
   flow.lang=langue;flow.textContent='';flow.append(bk.frag);const end=document.createElement('span');end.id='end';flow.append(end);
   await Promise.race([Promise.all([...flow.querySelectorAll('img')].map(i=>i.complete||new Promise(r=>i.onload=i.onerror=r))),new Promise(r=>setTimeout(r,5000))]);
-  R={id,title:meta.title,author:meta.author,chs:bk.chs,page:0,total:1,step:1,ids:new Map([...flow.querySelectorAll('[data-id]')].map(e=>[e.dataset.id,e]))};finRetour();$('#bkT').textContent=meta.title;
+  R={id,title:meta.title,author:meta.author,chs:bk.chs,toc:bk.toc,page:0,total:1,step:1,ids:new Map([...flow.querySelectorAll('[data-id]')].map(e=>[e.dataset.id,e]))};finRetour();$('#bkT').textContent=meta.title;
   view('rd');await document.fonts?.ready;layout(pos(id));LS.set('last',id)}
  catch(e){showErr('Impossible d’ouvrir ce livre.')}ld(false)}
 /* ---------- fond de page et contraste ---------- */
@@ -62,7 +63,7 @@ function layout(frac){if(!R.id)return;applyStyle();const W=stage.clientWidth,H=s
  Object.assign(flow.style,{left:m+'px',width:cw+'px',height:(H-36)+'px',columnWidth:cw+'px',columnGap:2*m+'px',transition:'none',transform:'none'});
  R.ch=null;flow.classList.remove('un'); // tout le livre, le temps de compter les pages
  R.step=W;const fl=flow.getBoundingClientRect().left,col=el=>Math.max(0,Math.floor((el.getBoundingClientRect().left-fl+4)/W));
- R.total=col($('#end'))+1;R.chs.forEach(c=>c.page=col(c.el));flow.classList.add('un');go(Math.round(frac*(R.total-1)),true)}
+ R.total=col($('#end'))+1;R.chs.forEach(c=>c.page=col(c.el));R.toc.forEach(e=>e.page=col(e.el));flow.classList.add('un');go(Math.round(frac*(R.total-1)),true)}
 function go(p,instant){if(!R.id)return;p=Math.max(0,Math.min(R.total-1,p));R.page=p;
  // Un seul chapitre affiché à la fois : c'est ce qui rend le tournage rapide sur un long livre
  const ch=R.chs.findLast(c=>c.page<=p)||R.chs[0];if(ch!==R.ch){R.ch?.el.classList.remove('vu');ch.el.classList.add('vu');R.ch=ch;instant=true;setTimeout(dorer)}
@@ -287,15 +288,15 @@ const csvQ=s=>'"'+String(s??'').replace(/"/g,'""')+'"';
 const csv=()=>['mot;prononciation US;traduction;sens;définition;phrase;livre;page',...Store.all('cards').map(c=>[c.lemme,c.us||c.api,c.fr,c.sens,c.def,c.ctx,c.book,c.page].map(csvQ).join(';'))].join('\n');
 function save(filename,data){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1e4)}
 $('#csv').onclick=()=>save('prisme-mots.csv','\ufeff'+csv());$('#csvCp').onclick=()=>copy(csv());
-$('#goRev').onclick=()=>openCards('rev');$('#goAll').onclick=()=>openCards(dueCards().length?'rev':'all');
+$('#goPoint').onclick=()=>ouvrirGram(gramSuivant());$('#goRev').onclick=()=>openCards('rev');$('#goAll').onclick=()=>openCards(dueCards().length?'rev':'all');
 
 /* ---------- feuilles ---------- */
 function openSheet(id){$$('.sheet').forEach(s=>s.classList.toggle('on',s.id===id));$('#scrim').classList.add('on');$('#scrim').classList.toggle('clair',id==='st');toggleTop(false)}
 function closeSheets(){$$('.sheet').forEach(s=>s.classList.remove('on'));$('#scrim').classList.remove('on');clearHl();cur=null;dorer()}
 $('#scrim').onclick=closeSheets;$$('[data-close]').forEach(b=>b.onclick=closeSheets);
 addEventListener('keydown',e=>{if(e.key==='Escape')closeSheets()});
-$('#tocB').onclick=()=>{const ch=[...R.chs].reverse().find(c=>c.page<=R.page);$('#tocL').innerHTML=R.chs.map((c,i)=>`<a data-i="${i}" class="${c===ch?'cur':''}">${esc(c.title)}<span>${c.page+1}</span></a>`).join('');openSheet('tc')};
-$('#tocL').addEventListener('click',e=>{const a=e.target.closest('[data-i]');if(!a)return;closeSheets();go(R.chs[+a.dataset.i].page)});
+$('#tocB').onclick=()=>{const ici=R.toc.findLast(e=>e.page<=R.page);$('#tocL').innerHTML=R.toc.map((e,i)=>`<a data-i="${i}" class="n${Math.min(e.n,2)}${e===ici?' cur':''}">${esc(e.t)}<span>${e.page+1}</span></a>`).join('');openSheet('tc');const c=$('#tocL .cur');$('#tc').scrollTop=c?c.offsetTop-$('#tc').clientHeight/3:0};
+$('#tocL').addEventListener('click',e=>{const a=e.target.closest('[data-i]');if(!a)return;closeSheets();go(R.toc[+a.dataset.i].page)});
 function syncSet(){teinte();$('#sSize').value=S.size;$('#oSize').textContent=S.size+' px';$('#sLh').value=S.lh;$('#oLh').textContent=(+S.lh).toFixed(2);$('#sMg').value=S.margin;$('#oMg').textContent=S.margin+' px';
  $$('[data-font]').forEach(b=>b.classList.toggle('on',b.dataset.font===S.font));$('#sAuto').checked=S.auto;$('#sOr').checked=S.or;$('#sGram').checked=S.gram;$('#sEveil').checked=S.eveil;$('#sNotes').checked=S.notes;$('#sVault').value=S.vault;$('#sPath').value=S.path;document.body.classList.toggle('notes',!!S.notes)}
 $('#setB').onclick=()=>{syncSet();openSheet('st')};
@@ -320,9 +321,13 @@ $('#bkLoad').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!
 
 /* ---------- arrivée : les mots à revoir d'abord ---------- */
 syncSet();renderHome();
+function arrivee(){if(dueCards().length)openCards('rev');else if(gramAFaire()&&LS.get('last'))ouvrirGram(gramSuivant())}
+/* Android garde l'appli ouverte d'un jour à l'autre : au retour, un nouveau jour vaut une nouvelle arrivée */
+let jourVu=jour(Date.now()),cache0=0;
+document.addEventListener('visibilitychange',()=>{const n=Date.now();if(document.visibilityState==='hidden'){cache0=n;return}if(jour(n)===jourVu||n-cache0<18e5)return;jourVu=jour(n);renderHome();arrivee()});
 (async()=>{ // livre reçu par le menu Partager d'Android
  if(location.search.includes('recu')){history.replaceState(null,'','./');try{const c=await caches.open('prisme-recu'),r=await c.match('livre');if(r){const b=await r.blob();await c.delete('livre');return importBook(b)}}catch(e){}}
- if(dueCards().length)openCards('rev');else if(gramAFaire()&&LS.get('last'))ouvrirGram(gramSuivant())})();
+ arrivee()})();
 (async()=>{ // couvertures des livres importés avant cette version
  for(const b of LS.get('books',[]).filter(b=>b.couv==null)){let v='';try{const r=await IDB.get(b.id);if(r?.data)v=await vignette(await parseEpub(r.data))}catch(e){}
   LS.set('books',LS.get('books',[]).map(x=>x.id===b.id?{...x,couv:v}:x));if(v&&$('#home').classList.contains('on'))renderHome()}})();

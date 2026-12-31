@@ -153,3 +153,5 @@ input[type=range]{width:100%;accent-color:var(--laiton);height:32px}
 .tons{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin:6px 0 16px}.tons button{display:grid;justify-items:center;gap:4px;padding:6px 0;font-size:13px;border-radius:10px;color:var(--encre2)}
 .tons span{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font:17px var(--rd);border:1px solid var(--filet);background:linear-gradient(90deg,#F7F9F6 50%,#090F26 50%);color:#8A8470}.tons [aria-pressed=true]{color:var(--encre)}.tons [aria-pressed=true] span{outline:2px solid var(--laiton);outline-offset:2px}
 #scrim.clair{background:none}
+.toc a{align-items:baseline;line-height:1.25}.toc .n0{font-size:21px}.toc .n1{padding-left:20px;font-size:18px}.toc .n2{padding-left:36px;font:15px/1.35 var(--ui);color:var(--encre2)}#tc{position:fixed}
+#flow h2+h2,#flow h2+h3{margin-top:-.5em}#flow h3{margin:1.5em 0 .6em;break-after:avoid}#flow h2{break-after:avoid}#flow .ch>h3:first-child{margin-top:.4em}
