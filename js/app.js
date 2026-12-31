@@ -298,13 +298,14 @@ addEventListener('keydown',e=>{if(e.key==='Escape')closeSheets()});
 $('#tocB').onclick=()=>{const ici=R.toc.findLast(e=>e.page<=R.page);$('#tocL').innerHTML=R.toc.map((e,i)=>`<a data-i="${i}" class="n${Math.min(e.n,2)}${e===ici?' cur':''}">${esc(e.t)}<span>${e.page+1}</span></a>`).join('');openSheet('tc');const c=$('#tocL .cur');$('#tc').scrollTop=c?c.offsetTop-$('#tc').clientHeight/3:0};
 $('#tocL').addEventListener('click',e=>{const a=e.target.closest('[data-i]');if(!a)return;closeSheets();go(R.toc[+a.dataset.i].page)});
 function syncSet(){teinte();$('#sSize').value=S.size;$('#oSize').textContent=S.size+' px';$('#sLh').value=S.lh;$('#oLh').textContent=(+S.lh).toFixed(2);$('#sMg').value=S.margin;$('#oMg').textContent=S.margin+' px';
- $$('[data-font]').forEach(b=>b.classList.toggle('on',b.dataset.font===S.font));$('#sAuto').checked=S.auto;$('#sOr').checked=S.or;$('#sGram').checked=S.gram;$('#sEveil').checked=S.eveil;$('#sNotes').checked=S.notes;$('#sVault').value=S.vault;$('#sPath').value=S.path;document.body.classList.toggle('notes',!!S.notes)}
+ $$('[data-font]').forEach(b=>b.classList.toggle('on',b.dataset.font===S.font));$('#sAuto').checked=S.auto;$('#sOr').checked=S.or;$('#sGram').checked=S.gram;$('#sIntro').checked=S.intro;$$('[data-arr]').forEach(b=>{b.classList.toggle('on',b.dataset.arr===S.arr);b.setAttribute('aria-pressed',b.dataset.arr===S.arr)});$('#sEveil').checked=S.eveil;$('#sNotes').checked=S.notes;$('#sVault').value=S.vault;$('#sPath').value=S.path;document.body.classList.toggle('notes',!!S.notes)}
 $('#setB').onclick=()=>{syncSet();openSheet('st')};
 let reT;function setS(k,v){S[k]=v;LS.set('set',S);syncSet();if(['size','lh','margin','font'].includes(k)&&R.id){clearTimeout(reT);const fr=pos(R.id);reT=setTimeout(()=>layout(fr),120)}}
 $('#sCt').oninput=e=>setS('ct',+e.target.value);
 $('#sSize').oninput=e=>setS('size',+e.target.value);$('#sLh').oninput=e=>setS('lh',+e.target.value);$('#sMg').oninput=e=>setS('margin',+e.target.value);
 $$('[data-font]').forEach(b=>b.onclick=()=>setS('font',b.dataset.font));
 $('#sEveil').onchange=e=>{setS('eveil',e.target.checked);veiller()};
+$('#sIntro').onchange=e=>setS('intro',e.target.checked);$$('[data-arr]').forEach(b=>b.onclick=()=>setS('arr',b.dataset.arr));
 $('#sGram').onchange=e=>setS('gram',e.target.checked);
 $('#sOr').onchange=e=>setS('or',e.target.checked);
 $('#sAuto').onchange=e=>setS('auto',e.target.checked);$('#sNotes').onchange=e=>{setS('notes',e.target.checked);renderHome()};
@@ -321,13 +322,15 @@ $('#bkLoad').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!
 
 /* ---------- arrivée : les mots à revoir d'abord ---------- */
 syncSet();renderHome();
-function arrivee(){if(dueCards().length)openCards('rev');else if(gramAFaire()&&LS.get('last'))ouvrirGram(gramSuivant())}
+/* Le choix des Préférences d'abord ; s'il est déjà fait pour aujourd'hui, l'autre. Un raccourci de l'icône y va toujours. */
+function arrivee(raccourci){if(raccourci==='mots')return openCards(dueCards().length?'rev':'all');if(raccourci==='gram')return ouvrirGram(gramSuivant());if(S.arr==='home')return;
+ const mots=()=>dueCards().length&&(openCards('rev'),true),gram=()=>gramAFaire()&&(S.arr==='gram'||LS.get('last'))&&(ouvrirGram(gramSuivant()),true);S.arr==='gram'?gram()||mots():mots()||gram()}
 /* Android garde l'appli ouverte d'un jour à l'autre : au retour, un nouveau jour vaut une nouvelle arrivée */
 let jourVu=jour(Date.now()),cache0=0;
 document.addEventListener('visibilitychange',()=>{const n=Date.now();if(document.visibilityState==='hidden'){cache0=n;return}if(jour(n)===jourVu||n-cache0<18e5)return;jourVu=jour(n);renderHome();arrivee()});
 (async()=>{ // livre reçu par le menu Partager d'Android
  if(location.search.includes('recu')){history.replaceState(null,'','./');try{const c=await caches.open('prisme-recu'),r=await c.match('livre');if(r){const b=await r.blob();await c.delete('livre');return importBook(b)}}catch(e){}}
- arrivee()})();
+ const q=location.search.match(/^\?(mots|gram)\b/)?.[1];if(q)history.replaceState(null,'','./');arrivee(q)})();
 (async()=>{ // couvertures des livres importés avant cette version
  for(const b of LS.get('books',[]).filter(b=>b.couv==null)){let v='';try{const r=await IDB.get(b.id);if(r?.data)v=await vignette(await parseEpub(r.data))}catch(e){}
   LS.set('books',LS.get('books',[]).map(x=>x.id===b.id?{...x,couv:v}:x));if(v&&$('#home').classList.contains('on'))renderHome()}})();
