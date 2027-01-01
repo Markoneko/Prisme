@@ -72,20 +72,24 @@ function trait(g,e,k){if(k<=0)return null;const P=e.p,h=P.length/2,z=k*(h-1),i=M
  const[a,b]=at(i),[c,d]=at(Math.min(i+1,h-1)),A=[a[0]+(c[0]-a[0])*f,a[1]+(c[1]-a[1])*f],B=[b[0]+(d[0]-b[0])*f,b[1]+(d[1]-b[1])*f];g.lineTo(...A);g.lineTo(...B);for(let n=i;n>=0;n--)g.lineTo(...P[2*h-1-n]);g.closePath();g.fill();
  const x=(A[0]+B[0])/2,y=(A[1]+B[1])/2;if(k<1){g.beginPath();g.arc(x,y,Math.hypot(A[0]-B[0],A[1]-B[1])/2,0,7);g.fill()}return[x,y]}
 function rond(g,e,k){if(k<=0)return;g.fillStyle=e.c;g.beginPath();g.arc(e.x,e.y,e.r*k,0,7);g.fill()}
-function halo(g,x,y,r,c,a){if(a<=0)return;const d=g.createRadialGradient(x,y,0,x,y,r);d.addColorStop(0,c);d.addColorStop(1,'#090F2600');g.globalAlpha=a;g.fillStyle=d;g.beginPath();g.arc(x,y,r,0,7);g.fill();g.globalAlpha=1}
+function halo(g,x,y,r,c,a){if(a<=0)return;const d=g.createRadialGradient(x,y,0,x,y,r);d.addColorStop(0,c);d.addColorStop(1,c+'00');g.globalAlpha=a;g.fillStyle=d;g.beginPath();g.arc(x,y,r,0,7);g.fill();g.globalAlpha=1}
 const CHOC=680,FIN=1900;
-function dessiner(cv,t){const g=cv.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cv.width,cv.height);g.scale(cv.width/512,cv.height/512);
+/* Départ : le photon seul, au centre, comme sur l'image de lancement (icones/photon-seul-1024.png). Il recule, puis s'élance. */
+const ELAN=330;
+function dessiner(cv,T){const g=cv.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cv.width,cv.height);g.scale(cv.width/512,cv.height/512);
+ if(T<ELAN){const b=F.find(e=>e.c===creme&&e.r),k=lent(borne(T,70,ELAN-70));return rond(g,{...b,x:256+(b.x-256)*k,y:256+(b.y-256)*k},1)}
+ const t=T-ELAN+130;
  const vie=borne(t,CHOC,160),eclat=borne(t,CHOC,90)*(1-borne(t,CHOC+90,560));
  bras.forEach((L,k)=>{const d=CHOC+40+Math.abs(k-3)*45;let n=-1;for(const e of L){if(e.p){n++;trait(g,e,doux(n?borne(t,d+370,400):borne(t,d,430)))}else rond(g,e,n?rebond(borne(t,d+690,230)):doux(borne(t,d+350,120)))}});
  // l'onde lumineuse court jusqu'au prisme
- const[tr,corps,pt]=onde,av=lent(borne(t,130,CHOC-130));rond(g,corps,rebond(borne(t,0,260)));const q=trait(g,tr,av);if(av>=1)rond(g,pt,1);if(q&&t<CHOC+120)halo(g,q[0],q[1],34,'#FFF6D8',.9*(1-borne(t,CHOC,120)));
+ const[tr,corps,pt]=onde,av=lent(borne(t,130,CHOC-130));rond(g,corps,1);const q=trait(g,tr,av);if(av>=1)rond(g,pt,1);if(q&&t<CHOC+120)halo(g,q[0],q[1],34,'#FFF6D8',.9*(1-borne(t,CHOC,120)));
  g.lineJoin='round';const tri=(a,b,c)=>{g.beginPath();g.moveTo(252,a);g.lineTo(b,c);g.lineTo(504-b,c);g.closePath();g.fill();g.stroke()};
  g.fillStyle=g.strokeStyle='#090F26';g.lineWidth=44;g.globalAlpha=1;tri(182,316,296);halo(g,252,252,190,'#FFF3CC',eclat*.5);if(q&&av>=1)rond(g,pt,1);
- const z=.14*borne(t,0,300)+.86*doux(vie),m=v=>Math.round(v);g.fillStyle=g.strokeStyle=`rgb(${m(9+224*z)},${m(15+212*z)},${m(38+166*z)})`;g.lineWidth=24;tri(188,310,292)}
+ const z=.14*borne(t,130,200)+.86*doux(vie),m=v=>Math.round(v);g.fillStyle=g.strokeStyle=`rgb(${m(9+224*z)},${m(15+212*z)},${m(38+166*z)})`;g.lineWidth=24;tri(188,310,292)}
 const VITESSE=1.74,I=document.createElement('div'),cv=document.createElement('canvas');I.id='intro';I.setAttribute('aria-hidden','true');I.append(cv);
 cv.width=cv.height=Math.round(Math.min(innerWidth*.62,280)*Math.min(3,devicePixelRatio||1));document.body.append(I);
 // barre d'état du téléphone de la même nuit que l'image, le temps de l'ouverture
 const M=[...document.querySelectorAll('meta[name=theme-color]')].map(m=>[m,m.content]);for(const[m]of M)m.content='#090F26';
 let t0=null,fini=false;const finir=()=>{if(fini)return;fini=true;for(const[m,c]of M)m.content=c;I.className='fin';setTimeout(()=>I.remove(),360)};
-const pas=n=>{if(fini)return;t0??=n;const t=(n-t0)*VITESSE;dessiner(cv,t);if(t<FIN)requestAnimationFrame(pas);else setTimeout(finir,150)};
+const pas=n=>{if(fini)return;t0??=n;const t=(n-t0)*VITESSE;dessiner(cv,t);if(t<FIN+ELAN-130)requestAnimationFrame(pas);else setTimeout(finir,150)};
 I.onclick=()=>{dessiner(cv,9e3);finir()};setTimeout(finir,3500);requestAnimationFrame(pas)})();
